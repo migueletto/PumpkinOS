@@ -50,8 +50,7 @@ struct emu_internal_state_t {
   uint32_t monitored_addr_end;
   MemHandle hNative;
 
-  Boolean lenientMemCheck;
-  Boolean acceptAnyEvent;
+  uint32_t flags;
   Boolean regionStarted;
   Coord firstY, lastY, firstX, lastX;
   int64_t lastRegionUpdate;
@@ -286,7 +285,7 @@ int emupalmos_check_address_ex(void *_state, uint32_t address, uint32_t size, in
   if (valid) {
     valid = pumpkin_heap_debug_access(address - RAM_BASE, size, read);
     if (!valid) {
-      if (state->istate->lenientMemCheck) return force_valid ? true : valid;
+      if (state->istate->flags & regFlagLenientMemCheck) return force_valid ? true : valid;
     }
   }
 #endif
@@ -995,7 +994,7 @@ void decode_event(uint32_t eventP, EventType *event) {
         inetEvent->data.inetSockStatusChange.context = m68k_read_memory_32(eventP + 12);
         inetEvent->data.inetSockStatusChange.status = m68k_read_memory_16(eventP + 16);
         inetEvent->data.inetSockStatusChange.sockErr = m68k_read_memory_16(eventP + 18);
-      } else if (event->eType < firstUserEvent && !(event->eType >= firstWebLibEvent && event->eType < firstWebLibEvent + 256) && !state->istate->acceptAnyEvent) {
+      } else if (event->eType < firstUserEvent && !(event->eType >= firstWebLibEvent && event->eType < firstWebLibEvent + 256) && !(state->istate->flags & regFlagAcceptAnyEvent)) {
         sys_snprintf(buf, sizeof(buf)-1, "decode event %s (%d) incomplete", EvtGetEventName(event->eType), event->eType);
         emupalmos_panic(buf, EMUPALMOS_UNDECODED_EVENT);
       } else {
@@ -1253,7 +1252,7 @@ void encode_event(uint32_t eventP, EventType *event) {
         m68k_write_memory_32(eventP +  12, inetEvent->data.inetSockStatusChange.context);
         m68k_write_memory_16(eventP +  16, inetEvent->data.inetSockStatusChange.status);
         m68k_write_memory_16(eventP +  18, inetEvent->data.inetSockStatusChange.sockErr);
-      } else if (event->eType < firstUserEvent && !(event->eType >= firstWebLibEvent && event->eType < firstWebLibEvent + 256) && !state->istate->acceptAnyEvent) {
+      } else if (event->eType < firstUserEvent && !(event->eType >= firstWebLibEvent && event->eType < firstWebLibEvent + 256) && !(state->istate->flags & regFlagAcceptAnyEvent)) {
         sys_snprintf(buf, sizeof(buf)-1, "encode event %s (%d) incomplete", EvtGetEventName(event->eType), event->eType);
         emupalmos_panic(buf, EMUPALMOS_UNDECODED_EVENT);
       } else {
@@ -2343,8 +2342,7 @@ static emu_state_t *emupalmos_new(void) {
     if ((state->istate = sys_calloc(1, sizeof(emu_internal_state_t))) != NULL) {
       creator = pumpkin_get_app_creator();
       if ((regFlagsP = pumpkin_reg_get(creator, regFlagsID, &regSize)) != NULL) {
-        state->istate->lenientMemCheck = regFlagsP->flags & regFlagLenientMemCheck;
-        state->istate->acceptAnyEvent = regFlagsP->flags & regFlagAcceptAnyEvent;
+        state->istate->flags = regFlagsP->flags;
         MemPtrFree(regFlagsP);
       }
 
