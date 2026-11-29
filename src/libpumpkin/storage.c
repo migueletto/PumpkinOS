@@ -5026,7 +5026,10 @@ Err MemMove(void *dstP, const void *sP, Int32 numBytes) {
 
 Err MemSet(void *dstP, Int32 numBytes, UInt8 value) {
   storage_t *sto = (storage_t *)pumpkin_get_local_storage(sto_key);
-  if (dstP == NULL) ErrFatalDisplayEx("MemSet NULL", 1);
+  if (dstP == NULL) {
+    if (numBytes == 0) return errNone;
+    ErrFatalDisplayEx("MemSet NULL", 1);
+  }
   if (numBytes > 0) {
     sys_memset(dstP, value, numBytes);
   }
