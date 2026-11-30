@@ -14,7 +14,7 @@
 
 #ifndef __PALMTYPES_H__
 #define __PALMTYPES_H__
-#endif
+//#endif
 
 
 /************************************************************
@@ -198,4 +198,5 @@ typedef uint64_t UIntPtr;
 #define ASM_SYS_TRAP(trapNum)
 
 
+#endif
 #endif //__PALMTYPES_H__
