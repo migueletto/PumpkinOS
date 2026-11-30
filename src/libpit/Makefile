@@ -10,8 +10,8 @@ PROGRAM=$(BIN)/libpit.a
 OBJS=$(SOURCE:%.c=%.wasm) script.wasm threadptr.wasm mutex.wasm httpc.wasm httpd.wasm template.wasm
 all: $(PROGRAM)
 $(PROGRAM): $(OBJS)
-	@echo Creating $(PROGRAM).a
-	@$(ARCMD) $(PROGRAM) $(OBJS)
+	@echo Creating $(PROGRAM)
+	$(AR) r $(PROGRAM) $(OBJS)
 
 else ifeq ($(OSNAME),Kernel)
 
@@ -20,7 +20,7 @@ OBJS=$(SOURCE:%.c=%.o) threadnull.o mutexnull.o fmodl.o strtod.o floatscan.o int
 all: $(PROGRAM)
 $(PROGRAM): $(OBJS)
 	@echo Creating $(PROGRAM).a
-	@$(ARCMD) $(PROGRAM) $(OBJS)
+	@$(AR) $(PROGRAM) $(OBJS)
 
 else
 

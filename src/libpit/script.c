@@ -817,9 +817,11 @@ script_ref_t script_loadlib(int pe, char *libname) {
   int (*unload_f)(void);
   void *lib;
   char module[MAX_MODULE_NAME];
+#if !defined(EMSCRIPTEN)
   char lname[MAX_MODULE_NAME + 8];
   char iname[MAX_MODULE_NAME + 8];
   char uname[MAX_MODULE_NAME + 8];
+#endif
   char libnameext[FILE_PATH];
   int i, len, idot, islash, first_load;
  

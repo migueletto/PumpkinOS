@@ -2853,7 +2853,10 @@ static int sys_tcpip_bind(int sock, char *host, int *pport) {
   struct sockaddr_storage addr;
   struct sockaddr_in *addr4;
   struct sockaddr_in6 *addr6;
-  int addrlen, ipv6, reuse, type, bcast;
+  int addrlen, ipv6, type, bcast;
+#ifndef EMSCRIPTEN
+  int reuse;
+#endif
   socklen_t socklen;
   char *s, aux[256];
   int port, r;
@@ -3012,7 +3015,10 @@ int sys_socket_bind(char *host, int *port, int type) {
 #if !defined(KERNEL)
 static int sys_tcpip_bind_connect(char *src_host, int src_port, char *host, int port, int type) {
   struct sockaddr_storage src_addr, addr;
-  int sock, addrlen, src_ipv6, ipv6, reuse, len;
+  int sock, addrlen, src_ipv6, ipv6, len;
+#ifndef EMSCRIPTEN
+  int reuse;
+#endif
 
   if ((sock = sys_tcpip_socket(host, port, &type, &addr, &addrlen, &ipv6, "connect")) == -1) {
     return -1;
