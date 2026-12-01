@@ -84,7 +84,7 @@ static int thread_create(void *(*action)(void *), void *arg) {
     debug(DEBUG_ERROR, "THREAD", "pthread_create: %d", err);
     r = -1;
   }
-  debug(DEBUG_INFO, "THREAD", "pthread_create %p", t);
+  debug(DEBUG_INFO, "THREAD", "pthread_create %llu", (uint64_t)t);
 
   return r;
 }
