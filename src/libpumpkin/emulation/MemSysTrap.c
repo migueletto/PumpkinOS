@@ -48,6 +48,7 @@ static Boolean MemSetOrMoveDisplay(uint32_t dstP, uint32_t sP, uint32_t numBytes
       x2 = (offset + numPixels - 1) % width;
       y2 = (offset + numPixels - 1) / width;
       debug(DEBUG_TRACE, "EmuPalmOS", "MemSetOrMove screen x1=%d y1=%d x2=%d y2=%d", x1, y1, x2, y2);
+      pumpkin_dirty_region_mode(dirtyRegionReset);
       pumpkin_dirty_region_mode(dirtyRegionBegin);
       pumpkin_screen_dirty(wh, x1, y1, x2, y2);
       pumpkin_dirty_region_mode(dirtyRegionEnd);
