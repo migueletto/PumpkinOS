@@ -22,10 +22,8 @@ void cmain(void) {
 
 int main(int argc, char *argv[]) {
   EM_ASM(
-    FS.mkdir('/vfs/app_registry');
     FS.mkdir('/vfs/app_storage');
     FS.mkdir('/vfs/app_card');
-    FS.mount(IDBFS, {}, '/vfs/app_registry');
     FS.mount(IDBFS, {}, '/vfs/app_storage');
     FS.mount(IDBFS, {}, '/vfs/app_card');
     console.log('load IndexedDB');
