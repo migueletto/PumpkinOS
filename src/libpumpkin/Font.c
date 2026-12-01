@@ -430,7 +430,7 @@ void FntCharsInWidth(Char const *string, Int16 *stringWidthP, Int16 *stringLengt
 
   if (string && stringWidthP && stringLengthP && fitWithinWidth) {
     for (i = *stringLengthP-1; i >= 0; i--) {
-      if (string[i] != ' ' || string[i] != '\t') break;
+      if (string[i] != ' ' && string[i] != '\t') break;
     }
     s = (char *)string;
     *stringLengthP = i + 1;

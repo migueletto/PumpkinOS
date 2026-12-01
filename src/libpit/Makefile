@@ -11,7 +11,7 @@ OBJS=$(SOURCE:%.c=%.wasm) script.wasm threadptr.wasm mutex.wasm httpc.wasm httpd
 all: $(PROGRAM)
 $(PROGRAM): $(OBJS)
 	@echo Creating $(PROGRAM)
-	@$(AR) r $(PROGRAM) $(OBJS)
+	@$(EM_AR) -cru $(PROGRAM) $(OBJS)
 
 else ifeq ($(OSNAME),Kernel)
 
@@ -20,7 +20,7 @@ OBJS=$(SOURCE:%.c=%.o) threadnull.o mutexnull.o fmodl.o strtod.o floatscan.o int
 all: $(PROGRAM)
 $(PROGRAM): $(OBJS)
 	@echo Creating $(PROGRAM).a
-	@$(AR) $(PROGRAM) $(OBJS)
+	@$(AR) -cr $(PROGRAM) $(OBJS)
 
 else
 

@@ -636,17 +636,40 @@ HRFontID HRFntGetFont(UInt16 refNum) {
   return 0;
 }
 
-HRFontID HRFntSetFont(UInt16 refNum, HRFontID font) {
+HRFontID HRFntSetFont(UInt16 refNum, HRFontID hrfont) {
   sony_lib_t *module = (sony_lib_t *)pumpkin_get_local_storage(sonylib_key);
-  HRFontID old = 0;
+  HRFontID hrold = 0;
+  FontID font, old;
 
   if (refNum == SonyHRLibRefNum && module) {
-    old = FntSetFont(font); // XXX
+    switch (hrfont) {
+      case hrStdFont: font = stdFont; break;
+      case hrBoldFont: font = boldFont; break;
+      case hrLargeFont: font = largeFont; break;
+      case hrSymbolFont: font = symbolFont; break;
+      case hrSymbol11Font: font = symbol11Font; break;
+      case hrSymbol7Font: font = symbol7Font; break;
+      case hrLedFont: font = ledFont; break;
+      case hrLargeBoldFont: font = largeBoldFont; break;
+      default: font = stdFont; break; // XXX
+    }
+    old = FntSetFont(font);
+    switch (old) {
+      case stdFont: hrold = hrStdFont; break;
+      case boldFont: hrold = hrBoldFont; break;
+      case largeFont: hrold = hrLargeFont; break;
+      case symbolFont: hrold = hrSymbolFont; break;
+      case symbol11Font: hrold = hrSymbol11Font; break;
+      case symbol7Font: hrold = hrSymbol7Font; break;
+      case ledFont: hrold = hrLedFont; break;
+      case largeBoldFont: hrold = hrLargeBoldFont; break;
+      default: hrold = hrStdFont; break; // XXX
+    }
   } else {
     debug(DEBUG_ERROR, "SonyHR", "invalid refNum %u or module %p is null", refNum, module);
   }
 
-  return old;
+  return hrold;
 }
 
 HRFontID HRFontSelect(UInt16 refNum, HRFontID font) {

@@ -32,10 +32,10 @@ typedef struct {
   uint32_t nevt, ievt, oevt;
 } emulator_data_t;
 
-typedef struct vfs_fpriv_t {
+struct vfs_fpriv_t {
   uint32_t size, pos;
   uint8_t *buf;
-} vfs_fpriv_t;
+};
 
 typedef computer_t *(*computer_init)(vfs_session_t *session);
 
