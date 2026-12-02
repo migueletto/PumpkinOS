@@ -2521,6 +2521,14 @@ static char *param_value(logtrap_t *lt, uint32_t type, uint32_t ptr, uint32_t si
             version = lt->read8(value  + 9, lt->data);
             depth   = version == 0 ? 1 : lt->read8(value + 8, lt->data);
             density = version < 3 ? 72 : lt->read16(value + 14, lt->data);
+            if (depth == 255) {
+              value += 16; // skip empty slot
+              width   = lt->read16(value    , lt->data);
+              height  = lt->read16(value + 2, lt->data);
+              version = lt->read8(value  + 9, lt->data);
+              depth   = version == 0 ? 1 : lt->read8(value + 8, lt->data);
+              density = version < 3 ? 72 : lt->read16(value + 14, lt->data);
+            }
             snprintf(aux, len - 1, "bmp{ptr_%08X V%u %ub %ux%u %u}", value, version, depth, width, height, density);
           } else {
             snprintf(aux, len - 1, "bmp{ptr_%08X}", value);
