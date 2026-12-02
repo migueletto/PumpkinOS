@@ -1172,6 +1172,8 @@ Err SndDoCmd(void * /*SndChanPtr*/ channelP, SndCommandPtr cmdP, Boolean noWait)
           debug(DEBUG_ERROR, "Sound", "SndDoCmd invalid cmd %d", cmdP->cmd);
           break;
       }
+    } else {
+      err = errNone;
     }
   } else {
     debug(DEBUG_ERROR, "Sound", "SndDoCmd invalid parameters (channelP=%p cmdP=%p)", channelP, cmdP);
