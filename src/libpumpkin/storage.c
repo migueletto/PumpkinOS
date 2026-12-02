@@ -4372,6 +4372,7 @@ Err DmCreateDatabaseFromImageEx(MemPtr bufferP, UInt32 bufferSize) {
   UInt16 *resIDs, *attrs;
   UInt8 *database, dummy8;
   MemHandle appInfoH, sortInfoH;
+  Boolean setAttr;
   void *appInfoP, *sortInfoP;
   DmOpenType *dbRef;
   FileHand f;
@@ -4494,6 +4495,7 @@ Err DmCreateDatabaseFromImageEx(MemPtr bufferP, UInt32 bufferSize) {
               }
               err = errNone;
             } else {
+              setAttr = true;
               for (j = 0; j < numRecs; j++) {
                 i += get4b(&offsets[j], database, i);
                 if (j > 0 && offsets[j] < offsets[j-1]) {
@@ -4515,12 +4517,14 @@ Err DmCreateDatabaseFromImageEx(MemPtr bufferP, UInt32 bufferSize) {
                 uniqueIDs[j] |= ((UInt32)dummy8) << 8;
                 i += get1(&dummy8, database, i);
                 uniqueIDs[j] |= ((UInt32)dummy8);
+                if (j > 0 && uniqueIDs[j] == uniqueIDs[j-1]) setAttr = false;
               }
               i = firstOffset = offsets[0];
               for (j = 0; j < numRecs; j++) {
                 size = (j < numRecs-1) ? offsets[j+1] - offsets[j] : bufferSize - offsets[j];
                 index = dmMaxRecordIndex;
-                DmNewRecordEx(dbRef, &index, size, &database[offsets[j]], uniqueIDs[j], attrs[j], uniqueIDs[j] != 0, false);
+                DmNewRecordEx(dbRef, &index, size, &database[offsets[j]], uniqueIDs[j], attrs[j], setAttr, false);
+                debug(DEBUG_INFO, "STOR", "DmCreateDatabaseFromImage rec %d attr 0x%02X uniqueID %d size %u index %d", j, attrs[j], uniqueIDs[j], size, index);
               }
               if (StoWriteIndex(sto, db) == 0) {
                 err = errNone;
