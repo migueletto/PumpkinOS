@@ -405,6 +405,7 @@
       break;
     case sysTrapFrmNewForm:
     case sysTrapFrmInitForm:
+    case sysTrapFrmValidatePtr:
     case sysTrapFrmDeleteForm:
     case sysTrapFrmGetFormId:
     case sysTrapFrmGetFirstForm:
