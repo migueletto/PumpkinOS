@@ -44,7 +44,7 @@ Boolean BmpIsEmptySlot(BitmapType *bitmapP) {
 }
 
 BitmapType *BmpSkipEmptySlot(BitmapType *bitmapP) {
-  return BmpIsEmptySlot(bitmapP) ? (BitmapType *)((UInt8 *)bitmapP + BitmapV1HeaderSize) : bitmapP;
+  return bitmapP && BmpIsEmptySlot(bitmapP) ? (BitmapType *)((UInt8 *)bitmapP + BitmapV1HeaderSize) : bitmapP;
 }
 
 UInt8 BmpGetVersion(const BitmapType *bitmapP) {
@@ -1460,6 +1460,35 @@ BitmapType *BmpGetNextBitmapAnyDensity(BitmapType *bitmapP) {
         bitmapP = offset ? (BitmapType *)((UInt8 *)bitmapP + offset) : NULL;
         break;
       default:
+        debug(DEBUG_ERROR, "Bitmap", "BmpGetNextBitmapAnyDensity invalid version %d", BmpGetVersion(bitmapP));
+        debug_bytes(DEBUG_ERROR, "Bitmap", (uint8_t *)bitmapP, 256);
+        bitmapP = NULL;
+        break;
+    }
+
+    bitmapP = BmpSkipEmptySlot(bitmapP);
+  }
+
+  return bitmapP;
+}
+
+BitmapType *BmpGetNextBitmap(BitmapType *bitmapP) {
+  UInt32 offset;
+
+  if (bitmapP) {
+    switch (BmpGetVersion(bitmapP)) {
+      case 0:
+        bitmapP = NULL;
+        break;
+      case 1:
+        offset = BmpV1GetField(bitmapP, BitmapV1FieldNextDepthOffset);
+        bitmapP = offset ? (BitmapType *)((UInt8 *)bitmapP + offset * 4) : NULL;
+        break;
+      case 2:
+        offset = BmpV2GetField(bitmapP, BitmapV2FieldNextDepthOffset);
+        bitmapP = offset ? (BitmapType *)((UInt8 *)bitmapP + offset * 4) : NULL;
+        break;
+      default:
         debug(DEBUG_ERROR, "Bitmap", "BmpGetNextBitmap invalid version %d", BmpGetVersion(bitmapP));
         debug_bytes(DEBUG_ERROR, "Bitmap", (uint8_t *)bitmapP, 256);
         bitmapP = NULL;
@@ -1467,16 +1496,7 @@ BitmapType *BmpGetNextBitmapAnyDensity(BitmapType *bitmapP) {
     }
   }
 
-  return bitmapP;
-}
-
-BitmapType *BmpGetNextBitmap(BitmapType *bitmapP) {
-  for (;;) {
-    bitmapP = BmpGetNextBitmapAnyDensity(bitmapP);
-    if (bitmapP == NULL) break;
-    if (BmpGetDensity(bitmapP) == kDensityDouble) continue;
-  }
-
+  // it may return a pointer to the dummy bitmap that preceeds a high density bitmap
   return bitmapP;
 }
 
