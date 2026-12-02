@@ -215,6 +215,16 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM l
       putEvent(window, &ev);
       return 0;
 
+    case WM_MOUSEWHEEL:
+      window = (win_window_t *)GetProp(hwnd, WINDOW_PROP);
+      ev.ev = WINDOW_WHEEL;
+      ev.arg1 = 0;
+      ev.arg2 = GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA;
+      window->x = GET_X_LPARAM(lParam);
+      window->y = GET_X_LPARAM(lParam);
+      putEvent(window, &ev);
+      return 0;
+
     case WM_LBUTTONDOWN:
       debug(DEBUG_TRACE, "Windows", "button 1 down %d %d", GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
       window = (win_window_t *)GetProp(hwnd, WINDOW_PROP);
