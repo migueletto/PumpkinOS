@@ -318,6 +318,11 @@ uint8_t cpu_read_byte(uint32_t address) {
     }
   }
 
+  if (address >= 0x1F01FFE0 && address < 0x1F020000) {
+    debug(DEBUG_INFO, "EmuPalmOS", "read 8 bits from display register 0x%08X", address);
+    return 0;
+  }
+
   if (!emupalmos_check_address_ex(state, address, 1, 1, 0)) return 0;
   debug(DEBUG_TRACE, "logmem", "read %u %u", address, 1);
   ram = pumpkin_heap_base();
@@ -591,6 +596,11 @@ void cpu_write_byte(uint32_t address, uint8_t value) {
   uint8_t *ram;
 
   if (state->write_byte) return state->write_byte(address, value);
+
+  if (address >= 0x1F01FFE0 && address < 0x1F020000) {
+    debug(DEBUG_INFO, "EmuPalmOS", "write 8 bits 0x%02X to display register 0x%08X", value, address);
+    return;
+  }
 
   if (state->istate->heap_size == 0x00800000) {
     if (address >= 0x00FFF000 && address < 0x01000000) {
@@ -1763,7 +1773,7 @@ static uint32_t call68K_func(uint32_t emulStateP, uint32_t trapOrFunction, uint3
     aux_cpu.palmos = 1;
     m68k_set_context(&aux_cpu);
     m68k_init();
-    m68k_set_cpu_type(state->istate->heap_size == 0x00800000 ? M68K_CPU_TYPE_68000 : M68K_CPU_TYPE_68000);
+    m68k_set_cpu_type(state->istate->heap_size == 0x00800000 ? M68K_CPU_TYPE_68000 : M68K_CPU_TYPE_68020);
     m68k_pulse_reset();
     m68k_set_reg(M68K_REG_PC, trapOrFunction);
     m68k_set_reg(M68K_REG_SP, sp);
@@ -3010,7 +3020,7 @@ uint32_t emupalmos_main(uint16_t launchCode, void *param, uint16_t flags) {
       main_cpu.palmos = 1;
       m68k_set_context(&main_cpu);
       m68k_init();
-      m68k_set_cpu_type(state->istate->heap_size == 0x00800000 ? M68K_CPU_TYPE_68000 : M68K_CPU_TYPE_68000);
+      m68k_set_cpu_type(state->istate->heap_size == 0x00800000 ? M68K_CPU_TYPE_68000 : M68K_CPU_TYPE_68020);
       m68k_pulse_reset();
       m68k_set_reg(M68K_REG_PC, pc);
       m68k_set_reg(M68K_REG_SP, a7);
