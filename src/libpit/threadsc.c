@@ -113,7 +113,7 @@ static void schedule(void) {
   current = next->id;
   if (next->status == TASK_CREATED) {
     register void *top = next->stack_top;
-    asm volatile (
+    __asm__ __volatile__ (
       "mov %[rs], %%rsp \n"
       : [rs] "+r" (top)
     );
