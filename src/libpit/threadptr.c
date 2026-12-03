@@ -78,13 +78,15 @@ void *thread_get(thread_key_t *key) {
 
 static int thread_create(void *(*action)(void *), void *arg) {
   pthread_t t;
-  int err, r = 0;
+  int err, r;
 
   if ((err = pthread_create(&t, NULL, action, arg)) != 0) {
     debug(DEBUG_ERROR, "THREAD", "pthread_create: %d", err);
     r = -1;
+  } else {
+    debug(DEBUG_INFO, "THREAD", "pthread_create 0x%llX", (uint64_t)t);
+    r = 0;
   }
-  debug(DEBUG_INFO, "THREAD", "pthread_create %llu", (uint64_t)t);
 
   return r;
 }
