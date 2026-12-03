@@ -72,10 +72,7 @@ void palmos_MemSysTrap(uint32_t sp, uint16_t idx, uint32_t trap) {
       WinLegacyGetAddr(&start, &end);
       if ((dstP >= start && dstP < end) ||
           (dstP+numBytes-1 >= start && dstP+numBytes-1 < end) ||
-          (dstP < start && dstP+numBytes >= end) ||
-          (dstP >= 0x1F000000 && dstP + numBytes <= 0x1F006400)) {
-
-        if (dstP >= 0x1F000000) dstP = dstP - 0x1F000000 + start;
+          (dstP < start && dstP+numBytes >= end)) {
 
         debug(DEBUG_TRACE, "EmuPalmOS", "MemSet(0x%08X, %d, 0x%02X) inside screen", dstP, numBytes, value);
         if (!MemSetOrMoveDisplay(dstP, 0, numBytes, value, start, end, &err)) {
@@ -109,12 +106,7 @@ void palmos_MemSysTrap(uint32_t sp, uint16_t idx, uint32_t trap) {
           (dstP < start && dstP+numBytes >= end) ||
           (sP >= start && sP < end) ||
           (sP+numBytes-1 >= start && sP+numBytes-1 < end) ||
-          (sP < start && sP+numBytes >= end) ||
-          (sP >= 0x1F000000 && sP + numBytes <= 0x1F006400) ||
-          (dstP >= 0x1F000000 && dstP + numBytes <= 0x1F006400)) {
-
-        if (sP >= 0x1F000000) sP = sP - 0x1F000000 + start;
-        if (dstP >= 0x1F000000) dstP = dstP - 0x1F000000 + start;
+          (sP < start && sP+numBytes >= end)) {
 
         debug(DEBUG_TRACE, "EmuPalmOS", "MemMove(0x%08X, 0x%08X, %d) inside screen (0x%08X -> 0x%08X)", dstP, sP, numBytes, start, end);
         if (!MemSetOrMoveDisplay(dstP, sP, numBytes, 0, start, end, &err)) {
