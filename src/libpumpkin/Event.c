@@ -381,6 +381,9 @@ int EvtPumpEvents(Int32 timeoutUs) {
   UInt32 ticks;
   int ev, key, mods, b, buttons, clicks, forever, r = 0;
 
+  if (timeoutUs > 0) {
+    thread_yield(0);
+  }
   t0 = sys_get_clock();
   MemSet(&event, sizeof(EventType), 0);
 
