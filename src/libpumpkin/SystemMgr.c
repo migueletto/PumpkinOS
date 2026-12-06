@@ -7,6 +7,8 @@
 #include <INetMgr.h>
 #include <IrLib.h>
 #include <BtLib.h>
+#include <palmOneCameraCommon.h>
+#include <palmOnePhotoCommon.h>
 
 #include "sys.h"
 #include "thread.h"
@@ -294,6 +296,10 @@ Err SysLibLoad(UInt32 libType, UInt32 libCreator, UInt16 *refNumP) {
     *refNumP = IrLibRefNum;
   } else if (libType == sysFileTLibrary && libCreator == sysFileCBtLib) {
     *refNumP = BtLibRefNum;
+  } else if (libType == kCamLibType && libCreator == kCamLibCreator) {
+    *refNumP = CamLibRefNum;
+  } else if (libType == PalmPhotoLibTypeID && libCreator == PalmPhotoLibCreatorID) {
+    *refNumP = PhotoLibRefNum;
   } else {
     *refNumP = 0;
   }
@@ -323,6 +329,10 @@ Err SysLibFind(const Char *nameP, UInt16 *refNumP) {
     *refNumP = IrLibRefNum;
   } else if (nameP && !StrCompare(nameP, btLibName)) {
     *refNumP = BtLibRefNum;
+  } else if (nameP && !StrCompare(nameP, kCamLibName)) {
+    *refNumP = CamLibRefNum;
+  } else if (nameP && !StrCompare(nameP, PalmPhotoLibName)) {
+    *refNumP = PhotoLibRefNum;
   } else {
     *refNumP = 0;
   }
