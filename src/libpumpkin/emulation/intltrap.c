@@ -182,6 +182,34 @@ void palmos_intltrap(uint32_t sp, uint16_t idx, uint32_t sel) {
       m68k_set_reg(M68K_REG_D0, res);
       }
       break;
+    case intlTxtConvertEncoding: {
+      // Err TxtConvertEncoding(Boolean newConversion, TxtConvertStateType *ioStateP, const Char *srcTextP, UInt16 *ioSrcBytes, CharEncodingType srcEncoding, Char *dstTextP, UInt16 *ioDstBytes, CharEncodingType dstEncoding, const Char *substitutionStr, UInt16 substitutionLen)
+      uint16_t newConversion = ARG8;
+      uint32_t ioStateP = ARG32;
+      uint32_t srcTextP = ARG32;
+      uint32_t ioSrcBytesP = ARG32;
+      uint8_t srcEncoding = ARG8;
+      uint32_t dstTextP = ARG32;
+      uint32_t ioDstBytesP = ARG32;
+      uint8_t dstEncoding = ARG8;
+      uint32_t substitutionStrP = ARG32;
+      uint16_t substitutionLen = ARG16;
+      void *ioState = emupalmos_trap_sel_in(ioStateP, sysTrapIntlDispatch, sel, 1);
+      char *srcText = emupalmos_trap_sel_in(srcTextP, sysTrapIntlDispatch, sel, 2);
+      UInt16 ioSrcBytes = 0;
+      if (ioSrcBytesP) ioSrcBytes = m68k_read_memory_16(ioSrcBytesP);
+      char *dstText = emupalmos_trap_sel_in(dstTextP, sysTrapIntlDispatch, sel, 5);
+      UInt16 ioDstBytes = 0;
+      if (ioDstBytesP) ioDstBytes = m68k_read_memory_16(ioDstBytesP);
+      char *substitutionStr = emupalmos_trap_sel_in(substitutionStrP, sysTrapIntlDispatch, sel, 8);
+      Err err = TxtConvertEncoding(newConversion, ioState, srcText, &ioSrcBytes, srcEncoding, dstText, &ioDstBytes, dstEncoding, substitutionStr, substitutionLen);
+      if (ioSrcBytesP) m68k_write_memory_16(ioSrcBytesP, ioSrcBytes);
+      if (ioDstBytesP) m68k_write_memory_16(ioDstBytesP, ioDstBytes);
+      debug(DEBUG_TRACE, "EmuPalmOS", "TxtConvertEncoding(%u, 0x%08X, 0x%08X, %u, %u, 0x%08X, %u, %u, 0x%08X, %u)",
+        newConversion, ioStateP, srcTextP, ioSrcBytes, srcEncoding, dstTextP, ioDstBytes, dstEncoding, substitutionStrP, substitutionLen);
+      m68k_set_reg(M68K_REG_D0, err);
+      }
+      break;
     //case intlIntlInit:
     //case intlTxtByteAttr:
     //case intlTxtCharXAttr:
@@ -197,7 +225,6 @@ void palmos_intltrap(uint32_t sp, uint16_t idx, uint32_t sel) {
     //case intlIntlGetRoutineAddress:
     //case intlIntlHandleEvent:
     //case intlTxtConvertEncodingV35:
-    //case intlTxtConvertEncoding:
     //case intlIntlSetRoutineAddress:
     //case intlTxtGetWordWrapOffset:
     //case intlTxtNameToEncoding:

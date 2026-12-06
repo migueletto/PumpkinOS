@@ -335,7 +335,10 @@ Err TxtTransliterate(const Char *inSrcText, UInt16 inSrcLength, Char *outDstText
 
 Err TxtConvertEncoding(Boolean newConversion, TxtConvertStateType *ioStateP, const Char *srcTextP, UInt16 *ioSrcBytes, CharEncodingType srcEncoding, Char *dstTextP, UInt16 *ioDstBytes, CharEncodingType dstEncoding, const Char *substitutionStr, UInt16 substitutionLen) {
   debug(DEBUG_ERROR, PALMOS_MODULE, "TxtConvertEncoding not implemented");
-  return 0;
+
+  if (ioSrcBytes && ioDstBytes) *ioDstBytes = *ioSrcBytes;
+
+  return errNone;
 }
 
 Boolean TxtWordBounds(const Char *inText, UInt32 inLength, UInt32 inOffset, UInt32 *outStart, UInt32 *outEnd) {
