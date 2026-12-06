@@ -20,6 +20,8 @@
 #define READ16(a) (((uint16_t *)ram)[(a)>>1])
 #define READ32(a) (((uint32_t *)ram)[(a)>>2])
 
+#define WRITE32(a,v) (*(&(((uint32_t *)ram)[(a)>>2])) = (v))
+
 #undef ARG16
 #undef ARG32
 
@@ -577,13 +579,33 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
           debug(DEBUG_TRACE, "ARM", "arm syscall MemHandleUnlock(0x%08X)", r0);
           r0 = MemHandleUnlock((MemHandle)(ram + r0));
           break;
+        case 0x518: {
+          // UInt16 MemHeapFlags(UInt16 heapID)
+          r =  MemHeapFlags(r0);
+          debug(DEBUG_TRACE, "ARM", "arm syscall MemHandleFlags(%u): 0x%04X", r0, r);
+          r0 = r;
+          }
+          break;
         case 0x520: {
           // Err MemHeapFreeBytes(UInt16 heapID, UInt32 *freeP, UInt32 *maxP)
           UInt32 *freeP = r1 ? (UInt32 *)(ram + r1) : NULL;
           UInt32 *maxP = r2 ? (UInt32 *)(ram + r2) : NULL;
-          err = MemHeapFreeBytes(r0, freeP, maxP);
-          debug(DEBUG_TRACE, "ARM", "arm syscall MemHeapFreeBytes(%u, 0x%08X, 0x%08X): %d", r0, r1, r2, err);
-          r0 = err;
+          r = MemHeapFreeBytes(r0, freeP, maxP);
+          debug(DEBUG_TRACE, "ARM", "arm syscall MemHeapFreeBytes(%u, 0x%08X, 0x%08X): %d", r0, r1, r2, r);
+          r0 = r;
+          }
+          break;
+        case 0x530: {
+          // MemHeapPtr (?)
+          debug(DEBUG_TRACE, "ARM", "arm syscall MemHeapPtr(%u): 0x%08X", r0, 0);
+          r0 = 0;
+          }
+          break;
+        case 0x538: {
+          // UInt32 DMemHeapSize(UInt16 heapID)
+          r = MemHeapSize(r0);
+          debug(DEBUG_TRACE, "ARM", "arm syscall MemHeapSize(%u): %u", r0, r);
+          r0 = 0;
           }
           break;
         case 0x558: {
@@ -593,6 +615,12 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
           err = MemMove(dstP, sP, r2);
           debug(DEBUG_TRACE, "ARM", "arm syscall MemMove(0x%08X, 0x%08X, %d): %d", r0, r1, r2, err);
           r0 = err;
+          }
+          break;
+        case 0x560: {
+          // UInt16 MemNumHeaps(void) (?)
+          r0 = MemNumHeaps(0);
+          debug(DEBUG_TRACE, "ARM", "arm syscall MemNumHeaps(): %d", r0);
           }
           break;
         case 0x578: {
@@ -910,6 +938,16 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
             debug(DEBUG_TRACE, "ARM", "arm syscall EvtGetEvent(0x%08X, %d)", r0, r1);
           }
           break;
+        case 0x82C: {
+          // Err SysFindModule(UInt32 dbType, UInt32 dbCreator, UInt16 rsrcID, UInt32 flags, UInt32 *refNumP)
+          pumpkin_id2s(r0, st);
+          pumpkin_id2s(r1, st2);
+          WRITE32(sp, 0); // XXX test
+          r = dmErrInvalidParam;
+          debug(DEBUG_TRACE, "ARM", "arm syscall SysFindModule(type='%s', creator='%s', id=%u, flags=0x%08X, reNumP=0x%08X [%u]): %d", st, st2, r2, r3, sp, READ32(sp), r);
+          r0 = r;
+          }
+          break;
         case 0x834: {
           // SysAppInfoPtr SysGetAppInfo(SysAppInfoPtr *uiAppPP, SysAppInfoPtr *actionCodeAppPP)
           // XXX uiAppPP and actionCodeAppPP ignored
@@ -917,6 +955,15 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
           r = state->sysAppInfoStart;
           debug(DEBUG_TRACE, "ARM", "arm syscall SysGetAppInfo(0x%08X, 0x%08X): 0x%08X", r0, r1, r);
           r0 = r;
+          }
+          break;
+        case 0x838: {
+          // Err SysGetEntryAddresses(UInt32 refNum, UInt32 entryNumStart, UInt32 entryNumEnd, void **addressesP)
+          debug(DEBUG_TRACE, "ARM", "arm syscall SysGetEntryAddresses(refNum=%u, entryNumStart=%u, entryNumEnd=%u, addressesP=0x%08X): %d", r0, r1, r2, r3, 0);
+          if (r3) {
+            WRITE32(r3, 0); // XXX test
+          }
+          r = 0;
           }
           break;
         case 0x84C:
@@ -965,7 +1012,7 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
           }
           break;
         case 0x880: {
-          // Err SysLoadModule(UInt32 type, UInt32 creator, UInt32 ???)
+          // Err SysLoadModule(UInt32 dbType, UInt32 dbCreator, UInt16 rsrcID, UInt32 flags, UInt32 *refNumP)
           pumpkin_id2s(r0, st);
           pumpkin_id2s(r1, st2);
           UInt16 cardNo;
@@ -975,7 +1022,7 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
           } else {
             debug(DEBUG_ERROR, "ARM", "module type '%s' creator '%s' not found", st, st2);
           }
-          debug(DEBUG_TRACE, "ARM", "arm syscall SysLoadModule('%s', '%s', %d): %d ", st, st2, r2, err);
+          debug(DEBUG_TRACE, "ARM", "arm syscall SysLoadModule(type='%s', creator='%s', id=%u, flags=0x%08X, refNumP=0x%08X): %d ", st, st2, r2, r3, READ32(sp), err);
           r0 = err;
           }
           break;
@@ -1230,6 +1277,13 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
           WinHandle wh = r0 ? (WinHandle)(ram + r0) : NULL;
           WinDeleteWindow(wh, r1);
           debug(DEBUG_TRACE, "ARM", "arm syscall WinDeleteWindow(0x%08X, %d)", r0, r1);
+          }
+          break;
+        case 0xB10: {
+          // void WinDrawBitmap(BitmapType *bitmapP, Coord x, Coord y)
+          BitmapType *bitmapP = r0 ? (BitmapType *)(ram + r0) : NULL;
+          WinDrawBitmap(bitmapP, r1, r2);
+          debug(DEBUG_TRACE, "ARM", "arm syscall WinDrawBitmap(0x%08X, %d, %d)", r0, r1, r2);
           }
           break;
         case 0xB14:
