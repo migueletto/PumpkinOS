@@ -121,10 +121,14 @@ void CustomFree(HEAP_INFO_t *pHeapInfo, void *p) {
   pHeapInfo->allocSize -= sizeof(BD_t) + bd->blkSize;
   sys_memset(p, 0, bd->blkSize);
 
-  // remove from alloc_dll
-  bd->prev->next = bd->next;
-  if (bd->next != NULL) {
-    bd->next->prev = bd->prev;
+  // XXX test bd->prev here: it seems some weird behavior in some apps
+  // corrupt the heap and cause bd->prev to be null
+  if (bd->prev) {
+    // remove from alloc_dll
+    bd->prev->next = bd->next;
+    if (bd->next != NULL) {
+      bd->next->prev = bd->prev;
+    }
   }
 
   // add bd to avail_dll
