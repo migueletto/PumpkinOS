@@ -4768,7 +4768,7 @@ MemHandle MemHandleNew(UInt32 size) {
   storage_handle_t *h = NULL;
   Err err = dmErrInvalidParam;
 
-  if (size) {
+  if (size && size < sto->size) {
     if ((h = pumpkin_heap_alloc(sizeof(storage_handle_t), "Handle")) != NULL) {
       h->magic = HANDLE_MAGIC;
       h->htype = STO_TYPE_MEM | STO_INFLATED;
@@ -4801,7 +4801,7 @@ Err MemHandleFree(MemHandle hh) {
       h = MemPtrRecoverHandle(h);
     }
 
-    switch (h->htype & ~STO_INFLATED) {
+    if (h) switch (h->htype & ~STO_INFLATED) {
       case STO_TYPE_MEM:
         if (h->buf) {
           StoPtrFree(h->buf);
@@ -4916,7 +4916,7 @@ Err MemHandleUnlock(MemHandle h) {
       handle = MemPtrRecoverHandle(h);
     }
 
-    if (handle->lockCount > 0) {
+    if (handle && handle->lockCount > 0) {
       switch (handle->htype & ~STO_INFLATED) {
         case STO_TYPE_MEM:
         case STO_TYPE_REC:
@@ -4969,8 +4969,10 @@ MemPtr MemPtrNew(UInt32 size) {
 
   if (size) {
     h = MemHandleNew(size);
-    p = h ? MemHandleLock(h) : NULL;
-    err = errNone;
+    if (h) {
+      p = MemHandleLock(h);
+      err = errNone;
+    }
   }
   debug(DEBUG_TRACE, "STOR", "MemPtrNew %u %p", size, p);
 
