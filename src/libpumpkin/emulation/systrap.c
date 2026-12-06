@@ -50,6 +50,12 @@ static void palmos_libtrap(uint16_t refNum, uint16_t trap) {
     case BtLibRefNum:
       palmos_btlibtrap(trap);
       break;
+    case CamLibRefNum:
+      palmos_camlibtrap(trap);
+      break;
+    case PhotoLibRefNum:
+      palmos_photolibtrap(trap);
+      break;
     default:
       sys_snprintf(buf, sizeof(buf)-1, "trap 0x%04X refNum %d not mapped", trap, refNum);
       emupalmos_panic(buf, EMUPALMOS_INVALID_TRAP);

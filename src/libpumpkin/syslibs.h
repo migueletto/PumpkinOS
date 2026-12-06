@@ -30,4 +30,8 @@
 
 #define BtLibRefNum (BASE_SYSLIBS+10)
 
+#define CamLibRefNum (BASE_SYSLIBS+11)
+
+#define PhotoLibRefNum (BASE_SYSLIBS+12)
+
 #endif
