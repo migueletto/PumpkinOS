@@ -291,6 +291,14 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
           debug(DEBUG_TRACE, "ARM", "arm syscall ErrAlertCustom(%d, 0x%08X [%s], 0x%08X, 0x%08X): %u", r0, r1, strArg(r1), r2, r3, r);
           r0 = r;
           break;
+        case 0x27C: {
+          // void ErrDisplayFileLineMsg(const Char *const filename, UInt16 lineNo, const Char *const msg)
+          void *filename = r0 ? (void *)(ram + r0) : NULL;
+          void *msg = r2 ? (void *)(ram + r2) : NULL;
+          ErrDisplayFileLineMsg(filename, r1, msg);
+          debug(DEBUG_TRACE, "ARM", "arm syscall ErrDisplayFileLineMsg(0x%08X [%s], %u, 0x%08X [%s])", r0, strArg(r0), r1, r2, strArg(r2));
+          }
+          break;
         case 0x2A0:
           // Err EvtFlushKeyQueue(void)
           r0 = EvtFlushKeyQueue();
@@ -648,6 +656,14 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
           r0 = r;
           }
           break;
+        case 0x59C: {
+          // UInt32 MemPtrSize(MemPtr p)
+          void *p = r0 ? ram + r0 : NULL;
+          r = MemPtrSize(p);
+          debug(DEBUG_TRACE, "ARM", "arm syscall MemPtrSize(0x%08X): %u", r0, r);
+          r0 = r;
+          }
+          break;
         case 0x5A4: {
           // Err MemPtrUnlock(MemPtr p)
           void *p = r0 ? ram + r0 : NULL;
@@ -895,8 +911,18 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
             debug(DEBUG_TRACE, "ARM", "arm syscall StrPrintF(\"%s\", \"%s\", ...): %d", s, f, res);
           }
           r0 = res;
-          break;
           }
+          break;
+        case 0x7B8: {
+          // Char *StrStr(const Char *str, const Char *token)
+          void *str = r0 ? ram + r0 : NULL;
+          void *token = r1 ? ram + r1 : NULL;
+          char *s = StrStr(str, token);
+          r = s ? (uint8_t *)s - ram : 0;
+          debug(DEBUG_TRACE, "ARM", "arm syscall StrStr(0x%08X, 0x%08X): 0x%08X", r0, r1, r);
+          r0 = r;
+          }
+          break;
         case 0x800: {
           // Err SysCurAppDatabase(LocalID *dbIDP)
           LocalID *dbIDP = r0 ? (LocalID *)(ram + r0) : NULL;
@@ -942,9 +968,10 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
           // Err SysFindModule(UInt32 dbType, UInt32 dbCreator, UInt16 rsrcID, UInt32 flags, UInt32 *refNumP)
           pumpkin_id2s(r0, st);
           pumpkin_id2s(r1, st2);
-          WRITE32(sp, 0); // XXX test
-          r = dmErrInvalidParam;
-          debug(DEBUG_TRACE, "ARM", "arm syscall SysFindModule(type='%s', creator='%s', id=%u, flags=0x%08X, reNumP=0x%08X [%u]): %d", st, st2, r2, r3, sp, READ32(sp), r);
+          uint32_t addr = READ32(sp);
+          WRITE32(addr, 9); // XXX simulating a module with ID 9 for testing
+          r = errNone;
+          debug(DEBUG_TRACE, "ARM", "arm syscall SysFindModule(type='%s', creator='%s', id=%u, flags=0x%08X, refNumP=0x%08X [%u]): %d", st, st2, r2, r3, addr, READ32(addr), r);
           r0 = r;
           }
           break;
@@ -959,11 +986,17 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
           break;
         case 0x838: {
           // Err SysGetEntryAddresses(UInt32 refNum, UInt32 entryNumStart, UInt32 entryNumEnd, void **addressesP)
-          debug(DEBUG_TRACE, "ARM", "arm syscall SysGetEntryAddresses(refNum=%u, entryNumStart=%u, entryNumEnd=%u, addressesP=0x%08X): %d", r0, r1, r2, r3, 0);
-          if (r3) {
-            WRITE32(r3, 0); // XXX test
+          r = sysErrParamErr;
+          if (r3 && r2 >= r1) {
+            if (r0 == 9) {
+              for (uint32_t i = 0; i < r2 - r1 + 1; i++) {
+                WRITE32(r3 + i*4, 0x00000000);
+              }
+              r = errNone;
+            }
           }
-          r = 0;
+          debug(DEBUG_TRACE, "ARM", "arm syscall SysGetEntryAddresses(refNum=%u, entryNumStart=%u, entryNumEnd=%u, addressesP=0x%08X): %d", r0, r1, r2, r3, r);
+          r0 = r;
           }
           break;
         case 0x84C:
@@ -990,7 +1023,7 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
         case 0x87C: {
           // https://wiki.palmoid.com/doku.php?id=syslinkerstub
           // void SysLinkerStub(const SysModuleDescriptorType *moduleP, UInt32 clientID, void **dispatchTablePP)
-          debug(DEBUG_TRACE, "ARM", "arm syscall SysLinkerStub(0x%08X, 0x%08X, 0x%08X)", r0, r1, r2);
+          debug(DEBUG_TRACE, "ARM", "arm syscall SysLinkerStub(moduleP=0x%08X, clientID=%u, dispatchTablePP=0x%08X)", r0, r1, r2);
           if (r0) {
             SysModuleDescriptorType *mod = (SysModuleDescriptorType *)(ram + r0);
             pumpkin_id2s(mod->dbType, st);
@@ -1015,15 +1048,11 @@ uint32_t emupalmos_arm_syscall(uint32_t group, uint32_t function, uint32_t r0, u
           // Err SysLoadModule(UInt32 dbType, UInt32 dbCreator, UInt16 rsrcID, UInt32 flags, UInt32 *refNumP)
           pumpkin_id2s(r0, st);
           pumpkin_id2s(r1, st2);
-          UInt16 cardNo;
-          LocalID dbID;
-          DmSearchStateType search;
-          if ((err = DmGetNextDatabaseByTypeCreator(true, &search, r0, r1, true, &cardNo, &dbID)) == errNone) {
-          } else {
-            debug(DEBUG_ERROR, "ARM", "module type '%s' creator '%s' not found", st, st2);
-          }
-          debug(DEBUG_TRACE, "ARM", "arm syscall SysLoadModule(type='%s', creator='%s', id=%u, flags=0x%08X, refNumP=0x%08X): %d ", st, st2, r2, r3, READ32(sp), err);
-          r0 = err;
+          uint32_t addr = READ32(sp);
+          WRITE32(addr, 9); // XXX simulating a module with ID 9 for testing
+          r = errNone;
+          debug(DEBUG_TRACE, "ARM", "arm syscall SysLoadModule(type='%s', creator='%s', id=%u, flags=0x%08X, refNumP=0x%08X [%u]): %d", st, st2, r2, r3, addr, READ32(addr), r);
+          r0 = r;
           }
           break;
         case 0x8B8:
