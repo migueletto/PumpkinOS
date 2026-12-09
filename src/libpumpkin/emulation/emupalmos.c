@@ -2248,6 +2248,10 @@ uint32_t arm_native_call_sub(uint32_t code, uint32_t data, uint32_t p0, uint32_t
   state->istate->armp->armSetReg(state->arm, 14, retAddr); // LR
   debug(DEBUG_TRACE, "ARM", "arm_native_call_sub(0x%08X) 0x%08X return 0x%08X begin", code, state->istate->armp->armGetReg(state->arm, 13), retAddr);
 
+  if (data) {
+    state->istate->armp->armSetReg(state->arm, 10, data); // globals
+  }
+
   state->istate->armp->armSetReg(state->arm, 0, p0);
   state->istate->armp->armSetReg(state->arm, 1, p1);
   state->istate->armp->armSetReg(state->arm, 2, p2);
@@ -2648,16 +2652,165 @@ static void logtrap_deinstall(emu_state_t *state) {
   }
 }
 
+static uint32_t decode_datachain(emu_state_t *state, uint8_t *p8, uint32_t i, uint32_t m, uint32_t st, uint8_t *start, uint32_t dataStart) {
+  uint32_t j, k, k0, n;
+  uint8_t b;
+
+  for (k = 0; !state->istate->panic;) {
+    b = p8[i++];
+    if (b == 0x00) {
+      debug(DEBUG_TRACE, "EmuPalmOS", "data chain %d end %d (0x%04X) i 0x%04X", m, st+k, st+k, i);
+      break;
+    }
+    if ((b & 0x80) == 0x80) {
+      n = b & 0x7F;
+      debug(DEBUG_TRACE, "EmuPalmOS", "%3d 0x%02X 0x80 block %3d bytes (0x%08X to 0x%08X)",
+        i-1, b, n+1, dataStart + st + k, dataStart + st + k + n);
+      for (j = 0, k0 = k; j < n+1; j++) {
+        start[k++] = p8[i++];
+      }
+      debug_bytes(DEBUG_TRACE, "EmuPalmOS", &start[k0], n+1);
+    } else if ((b & 0xC0) == 0x40) {
+      n = b & 0x3F;
+      debug(DEBUG_TRACE, "EmuPalmOS", "%3d 0x%02X 0x40 block %3d bytes (0x%08X to 0x%08X = 0x00)",
+        i-1, b, n+1, dataStart + st + k, dataStart + st + k + n);
+      for (j = 0; j < n+1; j++) {
+        start[k++] = 0x00;
+      }
+    } else if ((b & 0xE0) == 0x20) {
+      n = b & 0x1F;
+      b = p8[i++];
+      debug(DEBUG_TRACE, "EmuPalmOS", "%3d 0x%02X 0x20 block %3d bytes (0x%08X to 0x%08X = 0x%02X)",
+        i-1, b, n+2, dataStart + st + k, dataStart + st + k + n+1, b);
+      for (j = 0; j < n+2; j++) {
+        start[k++] = b;
+      }
+    } else if ((b & 0xF0) == 0x10) {
+      n = b & 0x0F;
+      debug(DEBUG_TRACE, "EmuPalmOS", "%3d 0x%02X 0x10 block %3d bytes (0x%08X to 0x%08X = 0xFF)",
+        i-1, b, n+1, dataStart + st + k, dataStart + st + k + n);
+      for (j = 0; j < n+1; j++) {
+        start[k++] = 0xFF;
+      }
+    } else if (b == 0x01) {
+      debug(DEBUG_TRACE, "EmuPalmOS", "0x01 block");
+      start[k++] = 0x00;
+      start[k++] = 0x00;
+      start[k++] = 0x00;
+      start[k++] = 0x00;
+      start[k++] = 0xFF;
+      start[k++] = 0xFF;
+      start[k++] = p8[i++];
+      start[k++] = p8[i++];
+    } else if (b == 0x02) {
+      debug(DEBUG_TRACE, "EmuPalmOS", "0x01 block");
+      start[k++] = 0x00;
+      start[k++] = 0x00;
+      start[k++] = 0x00;
+      start[k++] = 0x00;
+      start[k++] = 0xFF;
+      start[k++] = p8[i++];
+      start[k++] = p8[i++];
+      start[k++] = p8[i++];
+    } else if (b == 0x03) {
+      debug(DEBUG_TRACE, "EmuPalmOS", "0x01 block");
+      start[k++] = 0xA9;
+      start[k++] = 0xF0;
+      start[k++] = 0x00;
+      start[k++] = 0x00;
+      start[k++] = p8[i++];
+      start[k++] = p8[i++];
+      start[k++] = 0x00;
+      start[k++] = p8[i++];
+    } else if (b == 0x04) {
+      debug(DEBUG_TRACE, "EmuPalmOS", "0x01 block");
+      start[k++] = 0xA9;
+      start[k++] = 0xF0;
+      start[k++] = 0x00;
+      start[k++] = p8[i++];
+      start[k++] = p8[i++];
+      start[k++] = p8[i++];
+      start[k++] = 0x00;
+      start[k++] = p8[i++];
+    }
+  }
+
+  return i;
+}
+
+static uint32_t decode_xrefs(emu_state_t *state, uint8_t *ram, uint32_t i, uint8_t *data0, uint32_t dataStart, uint32_t dataSize, uint32_t codeStart) {
+  uint32_t m, count, xr;
+  uint32_t segment, relocbase;
+  int32_t offset, value;
+  uint8_t b;
+  int8_t d;
+
+  for (m = 0; m < 3 && !state->istate->panic; m++) {
+    i += get4b(&count, data0, i);
+    debug(DEBUG_INFO, "EmuPalmOS", "decoding %d xrefs for chain %d at 0x%04X", count, m, i);
+    if (m == 0) {
+      // chain 0 base is at the end of data segment
+      relocbase = dataStart + dataSize;
+    } else {
+      // chain 1 base is at the beginning of code segment
+      relocbase = codeStart;
+    }
+    segment = dataStart + dataSize;
+    offset = 0;
+
+    for (xr = 0; xr < count && !state->istate->panic; xr++) {
+      b = data0[i++];
+      if (b & 0x80) {
+        // relative 8 bits signed delta
+        d = b;
+        d <<= 1;
+        offset += d;
+        get4b((uint32_t *)&value, ram, segment + offset);
+        debug(DEBUG_TRACE, "EmuPalmOS", " 8-bits data xref %2d at 0x%04X: %5d 0x%08X 0x%08X", xr, i-1, d, segment + offset, value);
+      } else {
+        if (b & 0x40) {
+          // relative 15 bits unsigned delta
+          int16_t w = b;
+          w <<= 8;
+          w |= data0[i++];
+          w <<= 2;
+          w >>= 1;
+          offset += w;
+          get4b((uint32_t *)&value, ram, segment + offset);
+          debug(DEBUG_TRACE, "EmuPalmOS", "16-bits data xref %2d at 0x%04X: %5d 0x%08X 0x%08X", xr, i-2, w, segment + offset, value);
+        } else {
+          // absolute 31 bits offset
+          int32_t l = b;
+          l <<= 8;
+          l |= data0[i++];
+          l <<= 8;
+          l |= data0[i++];
+          l <<= 8;
+          l |= data0[i++];
+          l <<= 2;
+          l >>= 1;
+          offset = l;
+          get4b((uint32_t *)&value, ram, segment + offset);
+          debug(DEBUG_TRACE, "EmuPalmOS", "31-bits data xref %2d at 0x%04X: %5d 0x%08X 0x%08X", xr, i-4, l, segment + offset, value);
+        }
+      }
+      if (m < 2) put4b(value + relocbase, ram, segment + offset);
+    }
+  }
+
+  return i;
+}
+
 uint32_t emupalmos_main(uint16_t launchCode, void *param, uint16_t flags) {
-  MemHandle hAmdc0, hAmdd0, hCode0, hCode1, hCodeN, hData0, hData, hStack, hSysAppInfo;
-  uint8_t *amdc0, *amdd0, *code0, *code1, *data0, *data, *stack, *sysAppInfo, *paramBlock;
+  MemHandle hAmdc0, hAmdd0, hAmdi0, hCode0, hCode1, hCodeN, hData0, hData, hStack, hSysAppInfo;
+  uint8_t *amdc0, *amdd0, *amdi0, *code0, *code1, *data0, *data, *stack, *sysAppInfo, *paramBlock;
   uint32_t pc, a5, a7, st;
   uint32_t sysAppInfoStart, stackStart, codeStart, codeSize, dataStart, data0Size, dataSize;
   uint32_t  aboveSize, jumpTableSize, jumpTableOffset;
-  uint8_t *p8, *start, b;
-  uint32_t i, j, k, k0, n, m, xr, count, creator;
+  uint8_t *p8, *start;
+  uint32_t i, m, count, creator;
   uint32_t paramBlockStart;
-  int32_t code1_xrefs, data0_xrefs, offset, value;
+  int32_t code1_xrefs, data0_xrefs, offset;
   uint8_t *ram = pumpkin_heap_base();
   m68ki_cpu_core main_cpu;
   emu_state_t *oldState, *state;
@@ -2670,11 +2823,8 @@ uint32_t emupalmos_main(uint16_t launchCode, void *param, uint16_t flags) {
   hAmdc0 = DmGet1Resource('amdc', 0);
   amdc0 = hAmdc0 ? MemHandleLock(hAmdc0) : NULL;
 
-  // amdd 0 segment
-  hAmdd0 = DmGet1Resource('amdd', 0);
-  amdd0 = hAmdd0 ? MemHandleLock(hAmdd0) : NULL;
-
-  if (amdc0 && amdd0) {
+  if (amdc0) {
+    codeStart = amdc0 - ram;
     state = emupalmos_new();
     oldState = pumpkin_get_local_storage(emu_key);
     pumpkin_set_local_storage(emu_key, state);
@@ -2695,13 +2845,97 @@ uint32_t emupalmos_main(uint16_t launchCode, void *param, uint16_t flags) {
     state->sysAppInfoStart = sysAppInfoStart;
     palmos_systrap_init(state);
 
+    // amdi 0 segment
+    hAmdi0 = DmGet1Resource('amdi', 0);
+    amdi0 = hAmdi0 ? MemHandleLock(hAmdi0) : NULL;
+
+    if (amdi0) {
+      debug(DEBUG_TRACE, "EmuPalmOS", "amdi0 begin");
+      debug_bytes(DEBUG_TRACE, "EmuPalmOS", amdi0, MemHandleSize(amdi0));
+      debug(DEBUG_TRACE, "EmuPalmOS", "amdi0 end");
+      get4b(&aboveSize, amdi0, 0);
+      get4b(&dataSize, amdi0, 4);
+      get4b(&jumpTableSize, amdi0, 8);
+      get4b(&jumpTableOffset, amdi0, 12);
+      hData = MemHandleNew(dataSize + aboveSize);
+      debug(DEBUG_INFO, "EmuPalmOS", "dataSize %d aboveSize %d jumpTable %d %d", dataSize, aboveSize, jumpTableSize, jumpTableOffset);
+      data = MemHandleLock(hData);
+      MemSet(data, dataSize + aboveSize, 0);
+      dataStart = data - ram;
+      MemHandleUnlock(hAmdi0);
+      DmReleaseResource(hAmdi0);
+    } else {
+      aboveSize = 0;
+      dataSize = 0;
+      dataStart = 0;
+      hData = 0;
+      data = NULL;
+    }
+
+    // amdd 0 segment
+    hAmdd0 = DmGet1Resource('amdd', 0);
+    amdd0 = hAmdd0 ? MemHandleLock(hAmdd0) : NULL;
+
+    if (amdd0) {
+      data0Size = MemHandleSize(hAmdd0);
+      debug(DEBUG_TRACE, "EmuPalmOS", "amdd0 begin");
+      debug_bytes(DEBUG_TRACE, "EmuPalmOS", amdd0, data0Size);
+      debug(DEBUG_TRACE, "EmuPalmOS", "amdd0 end");
+
+      i = get4b((uint32_t *)&code1_xrefs, amdd0, 0);
+      for (m = 0; m < 3 && !state->istate->panic; m++) {
+        i += get4b((uint32_t *)&offset, amdd0, i);
+        st = dataSize + offset;
+        debug(DEBUG_INFO, "EmuPalmOS", "decoding data chain %d", m);
+        debug(DEBUG_INFO, "EmuPalmOS", "data global offset %d (0x%04X)", offset, offset);
+        debug(DEBUG_INFO, "EmuPalmOS", "data start %d (0x%04X)", st, st);
+        start = &data[st];
+        p8 = amdd0;
+        i = decode_datachain(state, p8, i, m, st, start, dataStart);
+      }
+
+      debug(DEBUG_TRACE, "EmuPalmOS", "data begin");
+      debug_bytes(DEBUG_TRACE, "EmuPalmOS", data, dataSize);
+      debug(DEBUG_TRACE, "EmuPalmOS", "data end");
+
+      data0_xrefs = i;
+      if (data0_xrefs < data0Size - 12) {
+        debug(DEBUG_INFO, "EmuPalmOS", "data xrefs at 0x%04X", data0_xrefs);
+        i = decode_xrefs(state, ram, i, amdd0, dataStart, dataSize, codeStart);
+      } else {
+        debug(DEBUG_INFO, "EmuPalmOS", "no data xrefs");
+      }
+
+      code1_xrefs = i;
+      if (code1_xrefs < data0Size - 12) {
+        debug(DEBUG_INFO, "EmuPalmOS", "code xrefs at 0x%04X", code1_xrefs);
+
+        for (m = 0; m < 3 && !state->istate->panic; m++) {
+          i += get4b(&count, amdd0, i);
+          debug(DEBUG_INFO, "EmuPalmOS", "decoding %d xrefs for chain %d at 0x%04X", count, m, i);
+          if (count) {
+            //emupalmos_panic("Unsupported code xrefs.", EMUPALMOS_INVALID_XREF);
+            break;
+          }
+        }
+      } else {
+        debug(DEBUG_INFO, "EmuPalmOS", "no code xrefs");
+      }
+
+      debug(DEBUG_TRACE, "EmuPalmOS", "data begin (fixed)");
+      debug_bytes(DEBUG_TRACE, "EmuPalmOS", data, dataSize);
+      debug(DEBUG_TRACE, "EmuPalmOS", "data end");
+      MemHandleUnlock(hAmdd0);
+      DmReleaseResource(hAmdd0);
+    }
+
     creator = pumpkin_get_app_creator();
     emupalmos_finish(0);
 
     uint32_t stackAddr = state->istate->armStack - ram;
     state->istate->armp->armSetReg(state->arm, 13, stackAddr + stackSize); // SP
 
-    arm_native_call_sub(amdc0 - ram, amdd0 - ram, 0, 0, 0, 0);
+    arm_native_call_sub(codeStart, dataStart + dataSize, 0, 0, 0, 0);
 
     MemHandleUnlock(hSysAppInfo);
     MemHandleFree(hSysAppInfo);
@@ -2710,8 +2944,6 @@ uint32_t emupalmos_main(uint16_t launchCode, void *param, uint16_t flags) {
     palmos_systrap_finish(state);
     emupalmos_destroy(state);
 
-    MemHandleUnlock(hAmdd0);
-    DmReleaseResource(hAmdd0);
     MemHandleUnlock(hAmdc0);
     DmReleaseResource(hAmdc0);
 
@@ -2829,84 +3061,7 @@ uint32_t emupalmos_main(uint16_t launchCode, void *param, uint16_t flags) {
           start = &data[st];
           p8 = data0;
 
-          for (k = 0; !state->istate->panic;) {
-            b = p8[i++];
-            if (b == 0x00) {
-              debug(DEBUG_TRACE, "EmuPalmOS", "data chain %d end %d (0x%04X) i 0x%04X", m, st+k, st+k, i);
-              break;
-            }
-            if ((b & 0x80) == 0x80) {
-              n = b & 0x7F;
-              debug(DEBUG_TRACE, "EmuPalmOS", "%3d 0x%02X 0x80 block %3d bytes (0x%08X to 0x%08X)",
-                i-1, b, n+1, dataStart + st + k, dataStart + st + k + n);
-              for (j = 0, k0 = k; j < n+1; j++) {
-                start[k++] = p8[i++];
-              }
-              debug_bytes(DEBUG_TRACE, "EmuPalmOS", &start[k0], n+1);
-            } else if ((b & 0xC0) == 0x40) {
-              n = b & 0x3F;
-              debug(DEBUG_TRACE, "EmuPalmOS", "%3d 0x%02X 0x40 block %3d bytes (0x%08X to 0x%08X = 0x00)",
-                i-1, b, n+1, dataStart + st + k, dataStart + st + k + n);
-              for (j = 0; j < n+1; j++) {
-                start[k++] = 0x00;
-              }
-            } else if ((b & 0xE0) == 0x20) {
-              n = b & 0x1F;
-              b = p8[i++];
-              debug(DEBUG_TRACE, "EmuPalmOS", "%3d 0x%02X 0x20 block %3d bytes (0x%08X to 0x%08X = 0x%02X)",
-                i-1, b, n+2, dataStart + st + k, dataStart + st + k + n+1, b);
-              for (j = 0; j < n+2; j++) {
-                start[k++] = b;
-              }
-            } else if ((b & 0xF0) == 0x10) {
-              n = b & 0x0F;
-              debug(DEBUG_TRACE, "EmuPalmOS", "%3d 0x%02X 0x10 block %3d bytes (0x%08X to 0x%08X = 0xFF)",
-                i-1, b, n+1, dataStart + st + k, dataStart + st + k + n);
-              for (j = 0; j < n+1; j++) {
-                start[k++] = 0xFF;
-              }
-            } else if (b == 0x01) {
-              debug(DEBUG_TRACE, "EmuPalmOS", "0x01 block");
-              start[k++] = 0x00;
-              start[k++] = 0x00;
-              start[k++] = 0x00;
-              start[k++] = 0x00;
-              start[k++] = 0xFF;
-              start[k++] = 0xFF;
-              start[k++] = p8[i++];
-              start[k++] = p8[i++];
-            } else if (b == 0x02) {
-              debug(DEBUG_TRACE, "EmuPalmOS", "0x01 block");
-              start[k++] = 0x00;
-              start[k++] = 0x00;
-              start[k++] = 0x00;
-              start[k++] = 0x00;
-              start[k++] = 0xFF;
-              start[k++] = p8[i++];
-              start[k++] = p8[i++];
-              start[k++] = p8[i++];
-            } else if (b == 0x03) {
-              debug(DEBUG_TRACE, "EmuPalmOS", "0x01 block");
-              start[k++] = 0xA9;
-              start[k++] = 0xF0;
-              start[k++] = 0x00;
-              start[k++] = 0x00;
-              start[k++] = p8[i++];
-              start[k++] = p8[i++];
-              start[k++] = 0x00;
-              start[k++] = p8[i++];
-            } else if (b == 0x04) {
-              debug(DEBUG_TRACE, "EmuPalmOS", "0x01 block");
-              start[k++] = 0xA9;
-              start[k++] = 0xF0;
-              start[k++] = 0x00;
-              start[k++] = p8[i++];
-              start[k++] = p8[i++];
-              start[k++] = p8[i++];
-              start[k++] = 0x00;
-              start[k++] = p8[i++];
-            }
-          }
+          i = decode_datachain(state, p8, i, m, st, start, dataStart);
         }
 
         debug(DEBUG_TRACE, "EmuPalmOS", "data begin");
@@ -2916,60 +3071,7 @@ uint32_t emupalmos_main(uint16_t launchCode, void *param, uint16_t flags) {
         data0_xrefs = i;
         if (data0_xrefs < data0Size - 12) {
           debug(DEBUG_INFO, "EmuPalmOS", "data xrefs at 0x%04X", data0_xrefs);
-
-          for (m = 0; m < 3 && !state->istate->panic; m++) {
-            i += get4b(&count, data0, i);
-            debug(DEBUG_INFO, "EmuPalmOS", "decoding %d xrefs for chain %d at 0x%04X", count, m, i);
-            uint32_t segment, relocbase;
-            if (m == 0) {
-              // chain 0 base is at the end of data segment
-              relocbase = dataStart + dataSize;
-            } else {
-              // chain 1 base is at the beginning of code segment
-              relocbase = codeStart;
-            }
-            segment = dataStart + dataSize;
-            offset = 0;
-
-            for (xr = 0; xr < count && !state->istate->panic; xr++) {
-              b = data0[i++];
-              if (b & 0x80) {
-                // relative 8 bits signed delta
-                int8_t d = b;
-                d <<= 1;
-                offset += d;
-                get4b((uint32_t *)&value, ram, segment + offset);
-                debug(DEBUG_TRACE, "EmuPalmOS", " 8-bits data xref %2d at 0x%04X: %5d 0x%08X 0x%08X", xr, i-1, d, segment + offset, value);
-              } else {
-                if (b & 0x40) {
-                  // relative 15 bits unsigned delta
-                  int16_t w = b;
-                  w <<= 8;
-                  w |= data0[i++];
-                  w <<= 2;
-                  w >>= 1;
-                  offset += w;
-                  get4b((uint32_t *)&value, ram, segment + offset);
-                  debug(DEBUG_TRACE, "EmuPalmOS", "16-bits data xref %2d at 0x%04X: %5d 0x%08X 0x%08X", xr, i-2, w, segment + offset, value);
-                } else {
-                  // absolute 31 bits offset
-                  int32_t l = b;
-                  l <<= 8;
-                  l |= data0[i++];
-                  l <<= 8;
-                  l |= data0[i++];
-                  l <<= 8;
-                  l |= data0[i++];
-                  l <<= 2;
-                  l >>= 1;
-                  offset = l;
-                  get4b((uint32_t *)&value, ram, segment + offset);
-                  debug(DEBUG_TRACE, "EmuPalmOS", "31-bits data xref %2d at 0x%04X: %5d 0x%08X 0x%08X", xr, i-4, l, segment + offset, value);
-                }
-              }
-              if (m < 2) put4b(value + relocbase, ram, segment + offset);
-            }
-          }
+          i = decode_xrefs(state, ram, i, data0, dataStart, dataSize, codeStart);
         } else {
           debug(DEBUG_INFO, "EmuPalmOS", "no data xrefs");
         }
