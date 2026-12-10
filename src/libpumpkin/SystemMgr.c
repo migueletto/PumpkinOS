@@ -110,6 +110,8 @@ Boolean SysHandleEvent(EventPtr eventP) {
   EventType appStop;
   Boolean handled = false;
 
+  pumpkin_yield();
+
   switch (eventP->eType) {
     case keyDownEvent:
       if (eventP->data.keyDown.chr == vchrLaunch && (eventP->data.keyDown.modifiers & commandKeyMask)) {
@@ -410,7 +412,7 @@ Err SysTaskDelayMs(Int32 delay) {
       for (d = 0; d <= usec; d += 100) {
         t = sys_get_clock();
         if ((uint32_t)(t - t0) >= usec) break;
-        thread_yield(0);
+        pumpkin_yield();
         if (thread_must_end()) break;
         sys_usleep(usec < 100 ? usec : 100);
       }

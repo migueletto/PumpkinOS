@@ -157,6 +157,7 @@ typedef struct {
   uint32_t taskId;
   void *exception;
   uint8_t *trapsBase;
+  uint64_t lastYield;
   uint64_t evtTimeoutLast;
   uint32_t evtTimeoutCount;
   Boolean evtTimeoutWarning;
@@ -3855,6 +3856,19 @@ void pumpkin_keymask(uint32_t keyMask) {
       pumpkin_module.tasks[i].eventKeyMask = keyMask;
     }
     mutex_unlock(mutex);
+  }
+}
+
+void pumpkin_yield(void) {
+  pumpkin_task_t *task = (pumpkin_task_t *)thread_get(task_key);
+  uint64_t now;
+
+  if (task) {
+    now = sys_get_clock();
+    if ((now - task->lastYield) >= 3000) {
+      task->lastYield = now;
+      thread_yield(0);
+    }
   }
 }
 

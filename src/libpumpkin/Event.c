@@ -381,9 +381,6 @@ int EvtPumpEvents(Int32 timeoutUs) {
   UInt32 ticks;
   int ev, key, mods, b, buttons, clicks, forever, r = 0;
 
-  if (timeoutUs != 0) {
-    thread_yield(0);
-  }
   t0 = sys_get_clock();
   MemSet(&event, sizeof(EventType), 0);
 
@@ -414,6 +411,7 @@ int EvtPumpEvents(Int32 timeoutUs) {
   }
 
   for (ev = 0; !thread_must_end() && !pumpkin_must_finish();) {
+    pumpkin_yield();
     InsPtCheckBlink();
     n = sizeof(buf);
     ev = pumpkin_event(&key, &mods, &b, buf, &n, wait);

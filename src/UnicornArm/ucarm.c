@@ -38,6 +38,7 @@ struct arm_emu_t {
   uint32_t reg[16];
   uint32_t monitored;
   uint32_t killCheck;
+  uint32_t runCount;
 
   int armScreenWrite;
   uint32_t displayStartAddr, displayEndAddr;
@@ -100,6 +101,12 @@ static void ucarmHookCode(uc_engine *uc, uint64_t address, uint32_t size, void *
   uint32_t r, r0, r1, r2, r3, sp, lr, i, j;
   size_t mode;
   char buf[256], *s;
+
+  arm->runCount++;
+  if (arm->runCount >= 1024) {
+    arm->runCount = 0;
+    pumpkin_yield();
+  }
 
   if (addr == arm->call68KAddr) {
     r0 = ucarmGetReg(arm, 0);

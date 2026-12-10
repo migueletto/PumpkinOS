@@ -1778,6 +1778,7 @@ static uint32_t call68K_func(uint32_t emulStateP, uint32_t trapOrFunction, uint3
         EvtPumpEvents(0);
       }
       if (m68k_execute(m68k_state, 10000) == -1) break;
+      pumpkin_yield();
     }
     r = m68k_get_reg(NULL, wantA0 ? M68K_REG_A0 : M68K_REG_D0);
     debug(DEBUG_TRACE, "EmuPalmOS", "call68K_func function 0x%08X returned %d (0x%08X) finished %d", trapOrFunction, r, r, emupalmos_finished());
@@ -3135,6 +3136,7 @@ uint32_t emupalmos_main(uint16_t launchCode, void *param, uint16_t flags) {
             EvtPumpEvents(0);
           }
           if (m68k_execute(&state->m68k_state, 10000) == -1) break;
+          pumpkin_yield();
           if (state->istate->regionStarted) {
             int64_t d = sys_get_clock() - state->istate->lastRegionUpdate;
             if (d > 5000) {
