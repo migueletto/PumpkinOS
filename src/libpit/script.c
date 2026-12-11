@@ -817,7 +817,7 @@ script_ref_t script_loadlib(int pe, char *libname) {
   int (*unload_f)(void);
   void *lib;
   char module[MAX_MODULE_NAME];
-#if !defined(EMSCRIPTEN)
+#if !defined(NODLIB)
   char lname[MAX_MODULE_NAME + 8];
   char iname[MAX_MODULE_NAME + 8];
   char uname[MAX_MODULE_NAME + 8];
@@ -861,18 +861,19 @@ script_ref_t script_loadlib(int pe, char *libname) {
   module[len] = 0;
   debug(DEBUG_TRACE, "SCRIPT", "module name %s", module);
 
-#if defined(EMSCRIPTEN)
+#if defined(NODLIB)
+  load_f = NULL;
+  unload_f = NULL;
+  init_f = NULL;
+
   if (!sys_strcmp(libname, "libos")) {
     extern int libos_init(int pe, script_ref_t obj);
-    load_f = NULL;
-    unload_f = NULL;
     init_f = libos_init;
   } else if (!sys_strcmp(libname, "liblsdl2")) {
     extern int liblsdl2_load(void);
     extern int liblsdl2_init(int pe, script_ref_t obj);
     load_f = liblsdl2_load;
     init_f = liblsdl2_init;
-    unload_f = NULL;
   }
   first_load = 1;
   lib = NULL;
@@ -930,7 +931,7 @@ script_ref_t script_loadlib(int pe, char *libname) {
   return obj;
 }
 
-#if defined(EMSCRIPTEN)
+#if defined(NODLIB)
 #define ENGINE_SYMBOL(sym) engine->dl_##sym = sym
 #else
 #define ENGINE_SYMBOL(sym) engine->dl_##sym = sys_lib_defsymbol(engine->lib, #sym, 1); err += ((engine->dl_##sym) == NULL) ? 1 : 0
@@ -938,12 +939,12 @@ script_ref_t script_loadlib(int pe, char *libname) {
 
 script_engine_t *script_load_engine(char *libname) {
   script_engine_t *engine;
-#if !defined(EMSCRIPTEN)
+#if !defined(NODLIB)
   int first_load, err = -1;
 #endif
 
   if ((engine = xcalloc(1, sizeof(script_engine_t))) != NULL) {
-#if !defined(EMSCRIPTEN)
+#if !defined(NODLIB)
     if ((engine->lib = sys_lib_load(libname, &first_load)) != NULL) {
       err = 0;
 #endif
@@ -968,7 +969,7 @@ script_engine_t *script_load_engine(char *libname) {
       ENGINE_SYMBOL(ext_script_push_value);
       ENGINE_SYMBOL(ext_script_get_stack);
       ENGINE_SYMBOL(ext_script_set_stack);
-#if !defined(EMSCRIPTEN)
+#if !defined(NODLIB)
     }
 
     if (err) {

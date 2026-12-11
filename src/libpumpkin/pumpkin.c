@@ -557,6 +557,14 @@ void pumpkin_load_plugins(void) {
       DmCloseDatabase(dbRef);
     }
   }
+
+#ifdef NODLIB
+  extern pluginMainF UnicornPluginInit(UInt32 *type, UInt32 *id);
+  pluginInit = UnicornPluginInit;
+  if ((pluginMain = pluginInit(&type, &id)) != NULL) {
+    pumpkin_register_plugin(type, id, pluginMain);
+  }
+#endif
 }
 
 /*
@@ -2456,7 +2464,7 @@ int pumpkin_launcher(char *name, int width, int height) {
     } else {
       wman_add(pumpkin_module.wm, 0, texture, 0, 0, width, height);
       MemSet(&request, sizeof(launch_request_t), 0);
-#if defined(ANDROID) || defined(KERNEL)
+#if defined(BUILTIN_LAUNCHER)
       extern UInt32 LauncherPilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags);
       request.pilot_main = LauncherPilotMain;
 #endif
@@ -2502,6 +2510,24 @@ static int pumpkin_launch_action(void *arg) {
       debug(DEBUG_ERROR, PUMPKINOS, "ErrSetJump not zero");
       pumpkin_app_crashed();
     } else {
+#if defined(BUILTIN_LAUNCHER)
+      if (data->creator == 'lnch') {
+        extern UInt32 LauncherPilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags);
+        data->request.pilot_main = LauncherPilotMain;
+      }
+#endif
+#if defined(BUILTIN_PREFS)
+      if (data->creator == 'Pref') {
+        extern UInt32 PreferencesPilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags);
+        data->request.pilot_main = PreferencesPilotMain;
+      }
+#endif
+#if defined(BUILTIN_COMMAND)
+      if (data->creator == 'CmdP') {
+        extern UInt32 CommandPilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags);
+        data->request.pilot_main = CommandPilotMain;
+      }
+#endif
       pumpkin_launch_sub(&data->request, data->request.opendb);
       cont = SysUIAppSwitchCont(&launch);
     }

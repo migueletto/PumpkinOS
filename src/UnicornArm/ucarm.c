@@ -491,7 +491,12 @@ static void *PluginMain(void *p) {
   return &ucarm;
 }
 
-pluginMainF PluginInit(UInt32 *type, UInt32 *id) {
+#ifdef NODLIB
+pluginMainF UnicornPluginInit(UInt32 *type, UInt32 *id)
+#else
+pluginMainF PluginInit(UInt32 *type, UInt32 *id)
+#endif
+{
   uc_engine *uc;
   uc_err err;
   uint32_t version;

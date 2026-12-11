@@ -48,16 +48,6 @@ endif
 
 EXTRA_MODULES=$(UNICORN_MODULE) liblsdl2 haiku
 
-else ifeq ($(OSNAME),Emscripten)
-
-EMCC=$(shell which emcc)
-ifeq ($(wildcard $(EMCC)),)
-ERROR=make_error
-ERROR_MSG=Emscripten compiler (emcc) was not found in your PATH
-endif
-BASE_MODULES=pilrc prcbuild libpit lua libpumpkin libos BOOT Launcher
-EXTRA_MODULES=liblsdl2 emscripten
-
 endif
 
 MODULES=$(BASE_MODULES) $(EXTRA_MODULES)

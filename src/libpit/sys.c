@@ -532,21 +532,14 @@ uint32_t sys_get_pid(void) {
 uint32_t sys_get_tid(void) {
 #if defined(WINDOWS)
   return GetCurrentThreadId();
-#endif
-#if defined(LINUX)
+#elif defined(LINUX)
   return syscall(SYS_gettid);
-#endif
-#if defined(SERENITY)
+#elif defined(SERENITY)
   return gettid();
-#endif
-#if defined(EMSCRIPTEN)
-  return 0;
-#endif
-#if defined(HAIKU)
+#elif defined(HAIKU)
   thread_id id = find_thread(NULL);
   return id;
-#endif
-#if defined(KERNEL)
+#else
   return 0;
 #endif
 }
@@ -1528,8 +1521,7 @@ int sys_statfs(const char *pathname, sys_statfs_t *st) {
     st->free = lpTotalNumberOfFreeBytes.QuadPart;
     r = 0;
   }
-#endif
-#if defined(LINUX) || defined(EMSCRIPTEN)
+#elif defined(LINUX)
   struct statfs sb;
 
   if (statfs(pathname, &sb) == 0) {
@@ -1537,8 +1529,7 @@ int sys_statfs(const char *pathname, sys_statfs_t *st) {
     st->free = sb.f_bfree * sb.f_bsize;
     r = 0;
   }
-#endif
-#if defined(SERENITY)
+#elif defined(SERENITY)
   struct statvfs sb;
 
   if (statvfs(pathname, &sb) == 0) {
@@ -2125,7 +2116,7 @@ int64_t sys_get_clock(void) {
   ticks.QuadPart *= 1000000;
   ticks.QuadPart /= ticks_per_second.QuadPart;
   ts = ticks.QuadPart;
-#elif defined(EMSCRIPTEN) || defined(HAIKU)
+#elif defined(HAIKU)
   ts = gettime(CLOCK_MONOTONIC);
 #else
 #if _POSIX_TIMERS > 0
@@ -2265,7 +2256,7 @@ void *sys_lib_load(char *libname, int *first_load) {
 
   *first_load = 0;
 
-#if defined(KERNEL)
+#if defined(NODLIB)
   return NULL;
 #elif defined(WINDOWS)
   char buf[FILE_PATH];
@@ -2345,7 +2336,7 @@ void *sys_lib_load(char *libname, int *first_load) {
 void *sys_lib_defsymbol(void *lib, char *name, int mandatory) {
   void *sym;
 
-#if defined(KERNEL)
+#if defined(NODLIB)
   sym = NULL;
 #elif defined(WINDOWS)
   sym = (void *)GetProcAddress((HMODULE)lib, name);
@@ -2366,7 +2357,7 @@ void *sys_lib_defsymbol(void *lib, char *name, int mandatory) {
 }
 
 int sys_lib_close(void *lib) {
-#if defined(KERNEL)
+#if defined(NODLIB)
   return 0;
 #elif defined(WINDOWS)
   return FreeLibrary((HMODULE)lib);
@@ -2376,7 +2367,7 @@ int sys_lib_close(void *lib) {
 }
 
 void sys_exit(int r) {
-#if !defined(ANDROID) && !defined(KERNEL)
+#if !defined(KERNEL)
   exit(r);
 #endif
 }
@@ -2854,9 +2845,7 @@ static int sys_tcpip_bind(int sock, char *host, int *pport) {
   struct sockaddr_in *addr4;
   struct sockaddr_in6 *addr6;
   int addrlen, ipv6, type, bcast;
-#ifndef EMSCRIPTEN
   int reuse;
-#endif
   socklen_t socklen;
   char *s, aux[256];
   int port, r;
@@ -2867,13 +2856,11 @@ static int sys_tcpip_bind(int sock, char *host, int *pport) {
     return -1;
   }
 
-#ifndef EMSCRIPTEN
   reuse = 1;
   if (setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (const char *)&reuse, sizeof(reuse)) == -1) {
     debug_errno("SYS", "setsockopt SO_REUSEADDR");
     return -1;
   }
-#endif
 
   socklen = sizeof(type);
   if (getsockopt(sock, SOL_SOCKET, SO_TYPE, (char *)&type, &socklen) == 0 && type == SOCK_DGRAM) {
@@ -3016,22 +3003,18 @@ int sys_socket_bind(char *host, int *port, int type) {
 static int sys_tcpip_bind_connect(char *src_host, int src_port, char *host, int port, int type) {
   struct sockaddr_storage src_addr, addr;
   int sock, addrlen, src_ipv6, ipv6, len;
-#ifndef EMSCRIPTEN
   int reuse;
-#endif
 
   if ((sock = sys_tcpip_socket(host, port, &type, &addr, &addrlen, &ipv6, "connect")) == -1) {
     return -1;
   }
 
-#ifndef EMSCRIPTEN
   reuse = 1;
   if (setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (const char *)&reuse, sizeof(reuse)) == -1) {
     debug_errno("SYS", "setsockopt SO_REUSEADDR");
     closesocket(sock);
     return -1;
   }
-#endif
 
   if ((src_ipv6 = sys_tcpip_fill_addr(&src_addr, src_host, src_port, &len, 0)) == -1) {
     closesocket(sock);

@@ -43,53 +43,44 @@ TOS_SOURCE=tos/tos.c tos/gemdos_impl.c tos/bios_impl.c tos/xbios_impl.c tos/vdi.
 
 GLUE_SOURCE=BmpGlue.c CtlGlue.c DateGlue.c FldGlue.c FntGlue.c FrmGlue.c LstGlue.c MemGlue.c TblGlue.c TxtGlue.c WinGlue.c
 
-SOURCE=launch_serde.c notif_serde.c build.c pumpkin.c deploy.c storage.c script.c fill.c AboutBox.c AddressSortLib.c AlarmMgr.c AttentionMgr.c Bitmap.c CharAttr.c ColorTable.c BtLib.c CamLib.c PhotoLib.c Category.c Clipboard.c ConnectionMgr.c ConsoleMgr.c Control.c CPMLib68KInterface.c SonyLib.c Crc.c DateTime.c Day.c DebugMgr.c DLServer.c Encrypt.c md5.c sha1.c ErrorBase.c Event.c ExgLib.c ExgMgr.c ExpansionMgr.c FatalAlert.c FeatureMgr.c Field.c FileStream.c Find.c FixedMath.c FloatMgr.c Font.c FontSelect.c Form.c FSLib.c Graffiti.c GraffitiReference.c GraffitiShift.c HAL.c HostControl.c IMCUtils.c INetMgr.c InsPoint.c IntlMgr.c IrLib.c Keyboard.c KeyMgr.c Launcher.c List.c LocaleMgr.c Localize.c Lz77Mgr.c Menu.c ModemMgr.c NetBitUtils.c NetMgr.c OverlayMgr.c Password.c PceNativeCall.c PdiLib.c PenInputMgr.c PenMgr.c PhoneLookup.c Preferences.c PrivateRecords.c Progress.c Rect.c ScrollBar.c SelTime.c SelDay.c SelTimeZone.c SerialLinkMgr.c SerialMgr.c SerialMgrOld.c SerialSdrv.c SerialVdrv.c SlotDrvrLib.c SoundMgr.c SslLib.c StringMgr.c SysEvtMgr.c SystemMgr.c SysUtils.c Table.c TelephonyMgr.c TextMgr.c TextServicesMgr.c TimeMgr.c UDAMgr.c UIColor.c UIControls.c UIResources.c VFSMgr.c VFSExplorer.c FileBrowser.c Window.c WindowAccessor.c FormAccessor.c HsExt.c Chat.c cmheap.c grail.c wav.c dia.c taskbar.c wman.c peditor.c syntax.c edit.c RegistryMgr.c language.c calibrate.c unzip.c junzip.c puff.c plibc.c dosbox.c ssfn_font.c logtrap.c $(GLUE_SOURCE) $(GPSLIB_SOURCE) $(GPDLIB_SOURCE) $(EMU_SOURCE) $(TOS_SOURCE)
-#pumpkin_syscall.c
-
-ifeq ($(OSNAME),Emscripten)
-
+ifdef BUILTIN_LAUNCHER
 LAUNCHER=$(SRC)/Launcher
 LAUNCHER_SOURCE=$(LAUNCHER)/Launcher.c $(LAUNCHER)/editstr.c $(LAUNCHER)/editbmp.c $(LAUNCHER)/editform.c $(LAUNCHER)/editbin.c $(LAUNCHER)/editsurf.c $(LAUNCHER)/editreg.c
-LAUNCHER_OBJS=$(LAUNCHER_SOURCE:%.c=%.wasm)
+endif
 
-PROGRAM=$(BIN)/libpumpkin.a
-OBJS=$(SOURCE:%.c=%.wasm)
-$(PROGRAM): $(OBJS) $(LAUNCHER_OBJS)
-	@echo Creating libpumpkin.a
-	@$(EM_AR) -cru $(PROGRAM) $(OBJS) $(LAUNCHER_OBJS)
+ifdef BUILTIN_PREFS
+PREFS=$(SRC)/Preferences
+PREFS_SOURCE=$(PREFS)/Preferences.c
+endif
 
-emulation/systrap.wasm: emulation/systrap.c emulation/sc_case.c
-	@echo Compiling $<
-	@$(EM_CC) $(CFLAGS) -c emulation/systrap.c -o emulation/systrap.wasm
+ifdef BUILTIN_COMMAND
+COMMAND=$(SRC)/Command
+COMMAND_SOURCE=$(COMMAND)/command.c $(COMMAND)/deploy.c
+endif
 
-else ifeq ($(OSNAME),Kernel)
+ifdef BUILTIN_UNICORNARM
+UNICORNARM=$(SRC)/UnicornArm
+UNICORNARM_SOURCE=$(UNICORNARM)/ucarm.c
+endif
 
-LAUNCHER=$(SRC)/Launcher
-LAUNCHER_SOURCE=$(LAUNCHER)/Launcher.c $(LAUNCHER)/editstr.c $(LAUNCHER)/editbmp.c $(LAUNCHER)/editform.c $(LAUNCHER)/editbin.c $(LAUNCHER)/editsurf.c
-LAUNCHER_OBJS=$(LAUNCHER_SOURCE:%.c=%.o)
+SOURCE=launch_serde.c notif_serde.c build.c pumpkin.c deploy.c storage.c script.c fill.c AboutBox.c AddressSortLib.c AlarmMgr.c AttentionMgr.c Bitmap.c CharAttr.c ColorTable.c BtLib.c CamLib.c PhotoLib.c Category.c Clipboard.c ConnectionMgr.c ConsoleMgr.c Control.c CPMLib68KInterface.c SonyLib.c Crc.c DateTime.c Day.c DebugMgr.c DLServer.c Encrypt.c md5.c sha1.c ErrorBase.c Event.c ExgLib.c ExgMgr.c ExpansionMgr.c FatalAlert.c FeatureMgr.c Field.c FileStream.c Find.c FixedMath.c FloatMgr.c Font.c FontSelect.c Form.c FSLib.c Graffiti.c GraffitiReference.c GraffitiShift.c HAL.c HostControl.c IMCUtils.c INetMgr.c InsPoint.c IntlMgr.c IrLib.c Keyboard.c KeyMgr.c Launcher.c List.c LocaleMgr.c Localize.c Lz77Mgr.c Menu.c ModemMgr.c NetBitUtils.c NetMgr.c OverlayMgr.c Password.c PceNativeCall.c PdiLib.c PenInputMgr.c PenMgr.c PhoneLookup.c Preferences.c PrivateRecords.c Progress.c Rect.c ScrollBar.c SelTime.c SelDay.c SelTimeZone.c SerialLinkMgr.c SerialMgr.c SerialMgrOld.c SerialSdrv.c SerialVdrv.c SlotDrvrLib.c SoundMgr.c SslLib.c StringMgr.c SysEvtMgr.c SystemMgr.c SysUtils.c Table.c TelephonyMgr.c TextMgr.c TextServicesMgr.c TimeMgr.c UDAMgr.c UIColor.c UIControls.c UIResources.c VFSMgr.c VFSExplorer.c FileBrowser.c Window.c WindowAccessor.c FormAccessor.c HsExt.c Chat.c cmheap.c grail.c wav.c dia.c taskbar.c wman.c peditor.c syntax.c edit.c RegistryMgr.c language.c calibrate.c unzip.c junzip.c puff.c plibc.c dosbox.c ssfn_font.c logtrap.c $(GLUE_SOURCE) $(GPSLIB_SOURCE) $(GPDLIB_SOURCE) $(EMU_SOURCE) $(TOS_SOURCE) $(LAUNCHER_SOURCE) $(PREFS_SOURCE) $(COMMAND_SOURCE) $(UNICORNARM_SOURCE)
 
-PROGRAM=$(BIN)/libpumpkin.a
 OBJS=$(SOURCE:%.c=%.o)
-$(PROGRAM): $(OBJS) $(LAUNCHER_OBJS)
-	@echo Creating libpumpkin.a
-	@$(AR) -cr $(PROGRAM) $(OBJS) $(LAUNCHER_OBJS)
 
-emulation/systrap.o: emulation/systrap.c emulation/sc_case.c
-	@echo Compiling $<
-	@$(CC) $(CFLAGS) -c emulation/systrap.c -o emulation/systrap.o
+ifdef NODLIB
+
+PROGRAM=$(BIN)/libpumpkin.a
+$(PROGRAM): $(OBJS)
+	@echo Creating libpumpkin.a
+	@$(AR) -cr $(PROGRAM) $(OBJS)
 
 else
 
 PROGRAM=$(BIN)/libpumpkin$(SOEXT)
-OBJS=$(SOURCE:%.c=%.o)
 $(PROGRAM): $(OBJS)
 	@echo Linking libpumpkin$(SOEXT)
 	@$(CC) -shared -o $(PROGRAM) $(OBJS) $(EXTLIBS) -L$(BIN) -lpit -lm
 	@$(STRIP) $(PROGRAM)
-
-emulation/systrap.o: emulation/systrap.c emulation/sc_case.c
-	@echo Compiling $<
-	@$(CC) $(CFLAGS) -c emulation/systrap.c -o emulation/systrap.o
 
 endif
 
@@ -98,6 +89,10 @@ build.o: build.c $(PUMPKINOS)/.git/HEAD $(PUMPKINOS)/.git/index
 	@echo Compiling $<
 	@$(CC) $(CFLAGS) -c -o $@ $<
 endif
+
+emulation/systrap.o: emulation/systrap.c emulation/sc_case.c
+	@echo Compiling $<
+	@$(CC) $(CFLAGS) -c emulation/systrap.c -o emulation/systrap.o
 
 notif_serde.c: notifications.struct $(LIBPUMPKIN)/serde.sh
 	@echo Generating $@
@@ -118,10 +113,6 @@ emulation/emu_launch_serde.c: launchcodes.struct $(LIBPUMPKIN)/serde.sh
 logtrap.o: trapArgs.c trapArgs_SONY_HR_LIB.c m68kdasm.c logtrap.c
 	@echo Compiling logtrap.c
 	@$(CC) $(CFLAGS) -c -o $@ logtrap.c
-
-logtrap.wasm: trapArgs.c trapArgs_SONY_HR_LIB.c m68kdasm.c logtrap.c
-	@echo Compiling logtrap.c
-	@$(EM_CC) $(CFLAGS) -c -o $@ logtrap.c
 
 trapArgs.c: traps.txt gen_log.sh
 	@echo Generating $@

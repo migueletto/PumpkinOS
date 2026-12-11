@@ -1,10 +1,5 @@
 #include <PalmOS.h>
 
-#if defined(EMSCRIPTEN)
-#include <emscripten.h>
-#include <emscripten/html5.h>
-#endif
-
 #include "sys.h"
 #include "script.h"
 #include "thread.h"
@@ -87,56 +82,6 @@ static int LoopIteration(libos_t *data, uint32_t dt) {
   return 0;
 }
 
-#if defined(EMSCRIPTEN)
-static void set_main_loop(void (*callback)(void *), void *data) {
-  emscripten_cancel_main_loop();
-  if (callback) {
-    emscripten_set_main_loop_arg(callback, data, 0, 1);
-  }
-}
-
-void cexit(void) {
-  emscripten_force_exit(0);
-}
-
-static void callback(void *_data) {
-  libos_t *data = (libos_t *)_data;
-  script_engine_t *engine;
-  int pe;
-
-  if (LoopIteration(data, 0) == -1 || thread_get_flags(FLAG_FINISH)) {
-    debug(DEBUG_INFO, PUMPKINOS, "event loop end");
-    set_main_loop(NULL, NULL);
-    pe = data->pe;
-
-    // libos_action finalizer
-    sys_free(data);
-    thread_end(PUMPKINOS, thread_get_handle());
-    sys_set_finish(0);
-
-    // pit_main finalizer
-    sys_usleep(1000);
-    thread_wait_all();
-    vfont_finish(pe);
-    engine = script_get_engine(pe);
-    script_destroy(pe);
-    script_finish(engine);
-    vfs_finish();
-    debug(DEBUG_INFO, "MAIN", "%s stopping", SYSTEM_NAME);
-    thread_close();
-    debug_close();
-
-    // call cexit after IndexedDB is saved
-    EM_ASM(
-      FS.syncfs(false, function (err) {
-        console.log('save IndexedDB');
-        ccall('cexit', 'v');
-      });
-    );
-  }
-}
-#endif
-
 static void EventLoop(libos_t *data) {
   launch_request_t request;
 
@@ -145,20 +90,15 @@ static void EventLoop(libos_t *data) {
   sys_strncpy(request.name, data->launcher, dmDBNameLength-1);
   request.code = sysAppLaunchCmdNormalLaunch;
   request.opendb = 1;
-#if defined(EMSCRIPTEN)
+#if defined(BUILTIN_LAUNCHER)
   extern UInt32 LauncherPilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags);
   request.pilot_main = LauncherPilotMain;
 #endif
   pumpkin_launch(&request);
 
-#if defined(EMSCRIPTEN)
-  set_main_loop(callback, data);
-  // not reached
-#else
   for (; !thread_get_flags(FLAG_FINISH);) {
     if (LoopIteration(data, 1000) == -1) break;
   }
-#endif
 }
 
 static void choose_launcher(libos_t *data) {
@@ -377,7 +317,7 @@ static int libos_start(int pe) {
       }
     }
 
-    if (data->mode < 0 || data->mode > 2) {
+    if (data->mode < 0 || data->mode > 1) {
       data->mode = 0;
     } else if (data->mode == 0 && data->dia) {
       data->mode = 1;

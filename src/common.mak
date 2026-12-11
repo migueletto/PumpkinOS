@@ -144,35 +144,6 @@ OS=Serenity
 OSDEFS=$(MBITS) -DSERENITY -DSOEXT=\"$(SOEXT)\" -I$(SERENITY)/Build/x86_64/Root/usr/include -D_GNU_SOURCE
 CC=$(SERENITY)/Toolchain/Local/x86_64/bin/x86_64-pc-serenity-gcc
 
-else ifeq ($(OSNAME),Android)
-ifeq ($(NDK),)
-$(error You must define the NDK environment variable)
-endif
-SYS_OS=4
-ifeq ($(BITS),32)
-ARM_ARCH=--target=armv7-none-linux-androideabi26 -march=armv7-a -mthumb
-else
-ARM_ARCH=--target=aarch64-none-linux-android26
-endif
-OSLDEFS=$(ARM_ARCH) --gcc-toolchain=$(NDK) --sysroot=$(NDK)/sysroot -fPIC -Wl,--exclude-libs,libgcc.a -Wl,--exclude-libs,libgcc_real.a -Wl,--exclude-libs,libatomic.a -static-libstdc++ -Wl,--build-id -Wl,--fatal-warnings -Wl,--exclude-libs,libunwind.a -Wl,--no-undefined -Qunused-arguments
-EXTLIBS=-llog -latomic
-SOEXT=.so
-LUAPLAT=linux
-OS=Android
-OSDEFS=$(ARM_ARCH) --gcc-toolchain=$(NDK) --sysroot=$(NDK)/sysroot -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -DANDROID -DSOEXT=\"$(SOEXT)\"
-CC=$(NDK)/bin/clang
-
-else ifeq ($(OSNAME),Emscripten)
-EMSC=$(SRC)/emscripten
-BIN=$(EMSC)
-VFS=$(EMSC)/vfs
-SYS_OS=5
-SOEXT=.wasm
-LUAPLAT=linux
-OS=Emscripten
-OSDEFS=$(MBITS) -DEMSCRIPTEN -DSOEXT=\"$(SOEXT)\" -pthread
-CSTD=-std=gnu99
-
 else ifeq ($(OSNAME),Kernel)
 SYS_OS=6
 SOEXT=.a
@@ -195,9 +166,6 @@ FC=gfortran
 else
 $(error Unknown OS $(OSNAME))
 endif
-
-EM_CC=emcc
-EM_AR=emar
 
 ifeq ($(TYPE),release)
 OPTIMIZATION=-O2
@@ -225,8 +193,25 @@ ifneq ($(APPID),)
 FAPPID=-DAPPID=\'$(APPID)\'
 endif
 
+OPTFLAGS=
+ifneq ($(BATTERY),)
+OPTFLAGS+=-DBATTERY
+endif
+ifneq ($(NODLIB),)
+OPTFLAGS+=-DNODLIB
+endif
+ifneq ($(BUILTIN_LAUNCHER),)
+OPTFLAGS+=-DBUILTIN_LAUNCHER
+endif
+ifneq ($(BUILTIN_PREFS),)
+OPTFLAGS+=-DBUILTIN_PREFS
+endif
+ifneq ($(BUILTIN_COMMAND),)
+OPTFLAGS+=-DBUILTIN_COMMAND
+endif
+
 SYSDEFS=-DSYS_CPU=$(SYS_CPU) -DSYS_SIZE=$(SYS_SIZE) -DSYS_OS=$(SYS_OS) -DSYS_ENDIAN=$(SYS_ENDIAN)
-CPPFLAGS=-Wall -Wno-unknown-pragmas -fsigned-char -Wno-multichar $(WARN_FLAGS) $(OPTIMIZATION) -fPIC -fno-stack-protector -I$(LIBPIT) -DSYSTEM_NAME=\"$(SYSNAME)\" -DSYSTEM_VERSION=\"$(VERSION)\" -DSYSTEM_OS=\"$(OS)\" -DAPPNAME="\"$(APPNAME)\"" $(FAPPID) $(CUSTOMFLAGS) $(SYSDEFS) $(OSDEFS) $(MUTE_DEBUG) $(MUTE_MONITOR) $(BUILD_DEBUG) -DLOGTRAP_SYS
+CPPFLAGS=-Wall -Wno-unknown-pragmas -fsigned-char -Wno-multichar $(WARN_FLAGS) $(OPTIMIZATION) -fPIC -fno-stack-protector -I$(LIBPIT) -DSYSTEM_NAME=\"$(SYSNAME)\" -DSYSTEM_VERSION=\"$(VERSION)\" -DSYSTEM_OS=\"$(OS)\" -DAPPNAME="\"$(APPNAME)\"" $(FAPPID) $(CUSTOMFLAGS) $(SYSDEFS) $(OSDEFS) $(MUTE_DEBUG) $(MUTE_MONITOR) $(BUILD_DEBUG) -DLOGTRAP_SYS $(OPTFLAGS)
 CFLAGS=$(CPPFLAGS) -ffreestanding $(CSTD)
 HOSTCFLAGS=-Wall
 FFLAGS=-fPIC $(OPTIMIZATION)
@@ -247,10 +232,6 @@ else
 	@echo Compiling $<
 	@$(CC) $(CFLAGS) -c -o $@ $<
 endif
-
-%.wasm : %.c
-	@echo Compiling $<
-	@$(EM_CC) $(CFLAGS) -c -o $@ $<
 
 %.fo: %.f90
 	@echo Compiling $<

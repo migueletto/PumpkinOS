@@ -10,8 +10,4 @@ SOURCE=lapi.c lcode.c lctype.c ldebug.c ldo.c ldump.c lfunc.c lgc.c llex.c \
        script_lua.c
 CUSTOMFLAGS=-DLUA_COMPAT_5_2 -DLUA_INT_TYPE=1 -DLUA_FLOAT_TYPE=2
 
-ifeq ($(OSNAME),Emscripten)
-STATIC=2
-endif
-
 include ../lib.mak

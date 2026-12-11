@@ -1,7 +1,7 @@
 #ifndef _CUSTOM_MALLOC_H_
 #define _CUSTOM_MALLOC_H_
 
-#if !defined(FILC) && !defined(EMSCRIPTEN)
+#if !defined(FILC)
 #pragma pack(4)
 #endif
 typedef struct BD_t {

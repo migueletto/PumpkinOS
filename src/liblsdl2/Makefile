@@ -18,14 +18,9 @@ OPENGL_LIBS=-lGL
 
 ifeq ($(SDL2),)
 
-ifeq ($(OSNAME),Emscripten)
-CUSTOMFLAGS=-s USE_SDL=2
-STATIC=2
-else
 # use SDL2 from system packages
 CUSTOMFLAGS=$(MIXER_FLAGS) $(OPENGL_FLAGS)
 LIBS=-lSDL2 $(MIXER_LIBS) $(OPENGL_LIBS)
-endif
 
 else
 # use SDL2 from custom installation

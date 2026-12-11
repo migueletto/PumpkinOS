@@ -1,8 +1,12 @@
-SOURCE=Preferences.c
+include ../common.mak
+include ../commonp.mak
+
 RCP=resource.rcp
 APPNAME=Preferences
 APPID=Pref
 
-include ../common.mak
-include ../commonp.mak
+ifeq ($(BUILTIN_PREFS),)
+SOURCE=Preferences.c
+endif
+
 include ../app.mak
