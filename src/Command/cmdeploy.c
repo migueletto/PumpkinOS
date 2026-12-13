@@ -5,7 +5,7 @@
 #include "pumpkin.h"
 #include "storage.h"
 #include "file.h"
-#include "deploy.h"
+#include "cmdeploy.h"
 #include "debug.h"
 #include "resource.h"
 
