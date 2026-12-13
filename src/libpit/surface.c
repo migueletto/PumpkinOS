@@ -34,6 +34,9 @@
 #define STBI_NO_PIC
 #define STBI_NO_PNM
 #define STBI_NO_LINEAR
+#ifdef BAREMETAL
+#define STBI_NO_THREAD_LOCALS
+#endif
 #include "stb_image.h"
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION

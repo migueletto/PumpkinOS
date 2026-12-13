@@ -1,7 +1,7 @@
 include common.mak
 
 DIRS=../bin ../lib ../tools ../vfs/app_card/PALM/Programs ../vfs/app_install ../vfs/app_storage ../vfs/app_tos/A ../vfs/app_tos/B ../vfs/app_tos/C/hd
-BASE_MODULES=pilrc prcbuild libpit lua libpumpkin libos BOOT Launcher Preferences Command vi LuaSyntax Japanese compat
+BASE_MODULES=pilrc prcbuild libpit libpumpkin libos BOOT Launcher Preferences Japanese compat
 
 ifeq ($(OSNAME),GNU/Linux)
 
@@ -24,13 +24,13 @@ else ifneq ($(wildcard /usr/include/unicorn/unicorn.h),)
 UNICORN_MODULE=UnicornArm
 endif
 
-EXTRA_MODULES=$(UNICORN_MODULE) $(WINDOW_MODULE) libaalsa linux
+EXTRA_MODULES=$(UNICORN_MODULE) $(WINDOW_MODULE) lua Command vi LuaSyntax libaalsa linux
 
 else ifeq ($(OSNAME),filc)
 
 WINDOW_MODULE=libwnull
 UNICORN_MODULE=
-EXTRA_MODULES=$(UNICORN_MODULE) $(WINDOW_MODULE) linux
+EXTRA_MODULES=$(UNICORN_MODULE) $(WINDOW_MODULE) Command vi LuaSyntax linux
 
 else ifeq ($(OSNAME),Msys)
 
@@ -38,7 +38,7 @@ ifneq ($(UNICORN),)
 UNICORN_MODULE=UnicornArm
 endif
 
-EXTRA_MODULES=$(UNICORN_MODULE) windows
+EXTRA_MODULES=$(UNICORN_MODULE) Command vi LuaSyntax windows
 
 else ifeq ($(OSNAME),Haiku)
 
@@ -46,7 +46,11 @@ ifneq ($(UNICORN),)
 UNICORN_MODULE=UnicornArm
 endif
 
-EXTRA_MODULES=$(UNICORN_MODULE) liblsdl2 haiku
+EXTRA_MODULES=$(UNICORN_MODULE) Command vi LuaSyntax liblsdl2 haiku
+
+else ifeq ($(OSNAME),baremetal)
+
+EXTRA_MODULES=libfatfs baremetal
 
 endif
 

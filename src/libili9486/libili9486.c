@@ -75,7 +75,7 @@ static uint32_t libili9486_color_rgb(void *data, int red, int green, int blue, i
   return ili9486_color565(red, green, blue);
 }
 
-#if !defined(KERNEL)
+#if !defined(NO_DLIB)
 static
 #endif
 void surface_destructor(void *p) {
@@ -94,7 +94,7 @@ void surface_destructor(void *p) {
   }
 }
 
-#if !defined(KERNEL)
+#if !defined(NO_DLIB)
 static
 #endif
 surface_t *libili9486_create_surface(int spi_cs, int rs_pin, int rst_pin, int spi_speed, int width, int height, spi_provider_t *spip, gpio_provider_t *gpiop) {
@@ -152,7 +152,7 @@ surface_t *libili9486_create_surface(int spi_cs, int rs_pin, int rst_pin, int sp
   return surface;
 }
 
-#if !defined(KERNEL)
+#if !defined(NO_DLIB)
 static int libili9486_surface(int pe) {
   spi_provider_t *spip;
   gpio_provider_t *gpiop;

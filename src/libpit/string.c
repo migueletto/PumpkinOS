@@ -202,7 +202,7 @@ char *sys_strncat(char *dest, const char *src, sys_size_t n) {
 }
 
 int sys_memcmp(const void *vl, const void *vr, sys_size_t n) {
-#if defined(KERNEL)
+#if defined(BUILTIN_STRING)
   const unsigned char *l = vl, *r = vr;
   for (; n && *l == *r; n--, l++, r++);
   return n ? *l-*r : 0;
@@ -212,7 +212,7 @@ int sys_memcmp(const void *vl, const void *vr, sys_size_t n) {
 }
 
 void *sys_memcpy(void *dest, const void *src, sys_size_t n) {
-#if defined(KERNEL)
+#if defined(BUILTIN_STRING)
   unsigned char *d = dest;
   const unsigned char *s = src;
   for (; n; n--) *d++ = *s++;
@@ -228,7 +228,7 @@ void *sys_mempcpy(void *dest, const void *src, sys_size_t n) {
 }
 
 void *sys_memmove(void *dest, const void *src, sys_size_t n) {
-#if defined(KERNEL)
+#if defined(BUILTIN_STRING)
   char *d = dest;
   const char *s = src;
 
@@ -248,7 +248,7 @@ void *sys_memmove(void *dest, const void *src, sys_size_t n) {
 }
 
 void *sys_memset(void *dest, int c, sys_size_t n) {
-#if defined(KERNEL)
+#if defined(BUILTIN_STRING)
   unsigned char *d = dest;
   for (; n; n--) *d++ = c;
   return dest;

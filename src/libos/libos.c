@@ -242,7 +242,7 @@ static param_t params[] = {
   { 0, 0, NULL }
 };
 
-#ifdef KERNEL
+#ifdef NO_DLIB
 int libos_start(int pe) {
 #else
 static int libos_start(int pe) {
@@ -361,7 +361,7 @@ static int libos_start(int pe) {
   return r;
 }
 
-#ifdef KERNEL
+#ifdef NO_DLIB
 int libos_app_init(int pe) {
 #else
 static int libos_app_init(int pe) {

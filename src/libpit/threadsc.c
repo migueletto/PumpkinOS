@@ -83,7 +83,7 @@ void thread_close(void) {
 static void exit_current_task(void) {
   thread_arg_t *targ = &tasks[current];
   targ->inuse = 0;
-  longjmp(jbuf, EXIT_TASK);
+  sys_longjmp(jbuf, EXIT_TASK);
 }
 
 static thread_arg_t *choose_next_task(void) {
@@ -132,7 +132,7 @@ static void schedule(void) {
 
     exit_current_task();
   } else {
-    longjmp(next->jbuf, 1);
+    sys_longjmp(next->jbuf, 1);
   }
 }
 
@@ -145,8 +145,8 @@ void thread_yield(int waiting) {
     }
 
     debug(DEBUG_TRACE, "THREAD", "yield waiting=%d", waiting);
-    if (setjmp(targ->jbuf) == 0) {
-      longjmp(jbuf, SCHEDULE);
+    if (sys_setjmp(targ->jbuf) == 0) {
+      sys_longjmp(jbuf, SCHEDULE);
     }
   }
 }
@@ -175,7 +175,7 @@ int thread_needs_run(void) {
 }
 
 void thread_run(void) {
-  switch (setjmp(jbuf)) {
+  switch (sys_setjmp(jbuf)) {
     case EXIT_TASK:
       free_current_task();
     case INIT:

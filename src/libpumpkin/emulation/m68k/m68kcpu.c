@@ -45,8 +45,6 @@
 extern void m68040_fpu_op0(m68k_state_t *m68k_state);
 extern void m68040_fpu_op1(m68k_state_t *m68k_state);
 extern void m68881_mmu_ops(m68k_state_t *m68k_state);
-extern unsigned char m68ki_cycles[][0x10000];
-extern void (*m68ki_instruction_jump_table[0x10000])(m68k_state_t *m68k_state); /* opcode handler jump table */
 extern void m68ki_build_opcode_table(void);
 
 #include "m68kfpu.c"

@@ -23,7 +23,7 @@
 #include "color.h"
 #include "fill.h"
 #include "file.h"
-#include "deploy.h"
+#include "cmdeploy.h"
 #include "wav.h"
 #include "command.h"
 #include "plibc.h"

@@ -199,7 +199,7 @@ static int libwsurface_window_event2(window_t *_window, int wait, int *arg1, int
   return ev;
 }
 
-#if !defined(KERNEL)
+#if !defined(NO_DLIB)
 static
 #endif
 int libwsurface_window_erase(window_t *_window, uint32_t bg) {
@@ -232,7 +232,7 @@ static int libwsurface_window_destroy(window_t *_window) {
   return r;
 }
 
-#if defined(KERNEL)
+#if defined(NO_DLIB)
 void libwsurface_set_surface(int ptr) {
   surface_ptr = ptr;
 }
@@ -271,7 +271,7 @@ int libwsurface_load(void) {
 int libwsurface_init(int pe, script_ref_t obj) {
   debug(DEBUG_INFO, "WSURF", "registering provider %s", WINDOW_PROVIDER);
   script_set_pointer(pe, WINDOW_PROVIDER, &provider);
-#if !defined(KERNEL)
+#if !defined(NO_DLIB)
   script_add_function(pe, obj, "surface", libwsurface_surface);
 #endif
   return 0;

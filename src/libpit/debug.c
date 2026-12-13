@@ -1,4 +1,4 @@
-#if !defined(KERNEL)
+#if !defined(BAREMETAL)
 #include <stdio.h>
 #endif
 
@@ -20,7 +20,7 @@ typedef struct {
   int level;
 } debug_sys_t;
 
-#if !defined(KERNEL)
+#if !defined(BAREMETAL)
 static FILE *fd = NULL;
 static mutex_t *mutex;
 #endif
@@ -32,9 +32,15 @@ static int indent = 0;
 static int raw = 0;
 static int inited = 0;
 
+#if defined(BAREMETAL)
+static void baremetal_output(const char *str, uint64_t nbr) {
+  __asm__ __volatile__ ("call *0x00100018" : : "S"(str), "c"(nbr));
+}
+#endif
+
 int debug_init(char *filename) {
 #ifndef MUTE_DEBUG
-#if !defined(KERNEL)
+#if !defined(BAREMETAL)
   mutex = mutex_create("debug");
   if (filename) {
     if (!sys_strcmp(filename, "stdout")) fd = stdout;
@@ -53,7 +59,7 @@ int debug_init(char *filename) {
 int debug_close(void) {
 #ifndef MUTE_DEBUG
   inited = 0;
-#if !defined(KERNEL)
+#if !defined(BAREMETAL)
   if (fd && fd != stderr && fd != stdout) {
     fclose(fd);
     fd = NULL;
@@ -246,7 +252,9 @@ void debugva_full(const char *file, const char *func, int line, int _level, cons
       default: _level = ANDROID_LOG_INFO;
     }
     __android_log_buf_write(LOG_ID_MAIN, _level, "pit", tmp);
-#elif !defined(KERNEL)
+#elif defined(BAREMETAL)
+    baremetal_output(tmp, s - tmp);
+#else
     mutex_lock_only(mutex);
     fwrite((uint8_t *)tmp, 1, s - tmp, fd);
     if (s > tmp && tmp[s - tmp - 1] != '\n') {

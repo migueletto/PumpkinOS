@@ -7,7 +7,7 @@ APPNAME=Command
 APPID=CmdP
 
 ifeq ($(BUILTIN_COMMAND),)
-SOURCE=command.c deploy.c
+SOURCE=command.c cmdeploy.c
 endif
 
 include ../app.mak

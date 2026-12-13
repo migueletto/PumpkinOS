@@ -2,7 +2,7 @@
 
 STATIC=1
 PROGRAM=libfatfs
-SOURCE=ff.c ffunicode.c
+SOURCE=ff.c ffunicode.c disk.c
 #CUSTOMFLAGS=-fpack-struct
 
 include ../common.mak

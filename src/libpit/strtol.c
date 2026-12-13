@@ -1,6 +1,6 @@
 #include "sys.h"
 
-#if !defined(KERNEL)
+#if !defined(BUILTIN_STRTOD)
 #include <stdlib.h>
 #endif
 #include <limits.h>
@@ -36,7 +36,7 @@
  */
 
 long sys_strtol(const char *nptr, char **endptr, int base) {
-#if defined(KERNEL)
+#if defined(BUILTIN_STRTOD)
 	const char *s;
 	long acc, cutoff;
 	int c;

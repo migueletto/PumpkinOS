@@ -1,5 +1,5 @@
 OSNAME=Kernel
-NODLIB=1
+NO_DLIB=1
 
 include ../common.mak
 

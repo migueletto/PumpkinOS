@@ -34497,11 +34497,6 @@ static void m68k_op_unpk_16_mm(m68k_state_t *m68k_state)
 
 #include "m68kops.h"
 
-#define NUM_CPU_TYPES 5
-
-void  (*m68ki_instruction_jump_table[0x10000])(m68k_state_t *m68k_state); /* opcode handler jump table */
-unsigned char m68ki_cycles[NUM_CPU_TYPES][0x10000]; /* Cycles used by CPU type */
-
 /* This is used to generate the opcode handler jump table */
 typedef struct
 {
@@ -34513,7 +34508,7 @@ typedef struct
 
 
 /* Opcode handler table */
-static const opcode_handler_struct m68k_opcode_handler_table[] =
+static const opcode_handler_struct m68k_opcode_handler_table[1968] =
 {
 /*   function                      mask    match    000  010  020  040 */
 
@@ -36489,6 +36484,11 @@ static const opcode_handler_struct m68k_opcode_handler_table[] =
 };
 
 
+static void delay(char *label, int n) {
+  debug(1, "XXX", "%s %d", label, n);
+  sys_usleep(2000000);
+}
+
 /* Build the opcode handler jump table */
 void m68ki_build_opcode_table(void)
 {
@@ -36499,6 +36499,7 @@ void m68ki_build_opcode_table(void)
 	int j;
 	int k;
 
+delay("passo", 1);
 	for(i = 0; i < 0x10000; i++)
 	{
 		/* default to illegal */
@@ -36506,6 +36507,7 @@ void m68ki_build_opcode_table(void)
 		for(k=0;k<NUM_CPU_TYPES;k++)
 			m68ki_cycles[k][i] = 0;
 	}
+delay("passo", 2);
 
 	ostruct = m68k_opcode_handler_table;
 	while(ostruct->mask != 0xff00)
@@ -36521,6 +36523,7 @@ void m68ki_build_opcode_table(void)
 		}
 		ostruct++;
 	}
+delay("passo", 3);
 	while(ostruct->mask == 0xff00)
 	{
 		for(i = 0;i <= 0xff;i++)
@@ -36531,6 +36534,7 @@ void m68ki_build_opcode_table(void)
 		}
 		ostruct++;
 	}
+delay("passo", 4);
 	while(ostruct->mask == 0xf1f8)
 	{
 		for(i = 0;i < 8;i++)
@@ -36556,6 +36560,7 @@ void m68ki_build_opcode_table(void)
 		}
 		ostruct++;
 	}
+delay("passo", 5);
 	while(ostruct->mask == 0xfff0)
 	{
 		for(i = 0;i <= 0x0f;i++)
@@ -36566,6 +36571,7 @@ void m68ki_build_opcode_table(void)
 		}
 		ostruct++;
 	}
+delay("passo", 6);
 	while(ostruct->mask == 0xf1ff)
 	{
 		for(i = 0;i <= 0x07;i++)
@@ -36576,6 +36582,7 @@ void m68ki_build_opcode_table(void)
 		}
 		ostruct++;
 	}
+delay("passo", 7);
 	while(ostruct->mask == 0xfff8)
 	{
 		for(i = 0;i <= 0x07;i++)
@@ -36586,6 +36593,7 @@ void m68ki_build_opcode_table(void)
 		}
 		ostruct++;
 	}
+delay("passo", 8);
 	while(ostruct->mask == 0xffff)
 	{
 		m68ki_instruction_jump_table[ostruct->match] = ostruct->opcode_handler;
@@ -36593,6 +36601,7 @@ void m68ki_build_opcode_table(void)
 			m68ki_cycles[k][ostruct->match] = ostruct->cycles[k];
 		ostruct++;
 	}
+delay("passo", 9);
 }
 
 

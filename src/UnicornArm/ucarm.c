@@ -491,7 +491,7 @@ static void *PluginMain(void *p) {
   return &ucarm;
 }
 
-#ifdef NODLIB
+#ifdef NO_DLIB
 pluginMainF UnicornPluginInit(UInt32 *type, UInt32 *id)
 #else
 pluginMainF PluginInit(UInt32 *type, UInt32 *id)

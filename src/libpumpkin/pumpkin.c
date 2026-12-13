@@ -557,14 +557,6 @@ void pumpkin_load_plugins(void) {
       DmCloseDatabase(dbRef);
     }
   }
-
-#ifdef NODLIB
-  extern pluginMainF UnicornPluginInit(UInt32 *type, UInt32 *id);
-  pluginInit = UnicornPluginInit;
-  if ((pluginMain = pluginInit(&type, &id)) != NULL) {
-    pumpkin_register_plugin(type, id, pluginMain);
-  }
-#endif
 }
 
 /*
@@ -5580,7 +5572,7 @@ UInt32 RGBToLong(RGBColorType *rgb) {
   return rgba32(rgb->r, rgb->g, rgb->b, 0xFF);
 }
 
-#if !defined(KERNEL)
+#if !defined(NO_HTTP)
 int pumpkin_http_get(char *url, int timeout, int (*callback)(int ptr, void *_data), void *data) {
   return pit_http_get(PUMPKIN_USER_AGENT, url, pumpkin_module.secure, timeout, callback, data);
 }

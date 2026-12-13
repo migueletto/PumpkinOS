@@ -1,6 +1,6 @@
 #include "sys.h"
 
-#if defined(KERNEL)
+#if defined(NO_MATH)
 
 #include <limits.h>
 #include <float.h>

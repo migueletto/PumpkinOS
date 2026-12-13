@@ -183,7 +183,7 @@ static int libgpio_destroy(int pe) {
   return script_push_boolean(pe, r == 0);
 }
 
-#if !defined(KERNEL)
+#if !defined(NO_DLIB)
 static
 #endif
 int gpio_select(int pe, char *type) {

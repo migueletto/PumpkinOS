@@ -24,9 +24,11 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <time.h>
+#if !defined(NO_PTHREAD)
 #define __USE_GNU
 #include <pthread.h>
 #undef __USE_GNU
+#endif
 #include <signal.h>
 #include <sys/time.h>
 #include <sys/types.h>
@@ -34,7 +36,7 @@
 #include <ctype.h>
 #include <fcntl.h>
 #include <termios.h>
-#if !defined(KERNEL)
+#if !defined(BUILTIN_FILEIO)
 #include <dirent.h>
 #endif
 #include <dlfcn.h>
@@ -50,11 +52,13 @@
 #include <sys/vfs.h>
 #endif
 #endif
+#if !defined(NO_NETWORK)
 #include <sys/wait.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <netdb.h>
+#endif
 #if defined(HAIKU)
 #include <OS.h>
 #endif
@@ -66,10 +70,19 @@
 #include "ptr.h"
 #include "debug.h"
 
-#if defined(KERNEL)
-#include "ff.h"
+#if defined(RPI)
 #include "bcm2835.h"
+#endif
+
+#if defined(BUILTIN_FILEIO)
+#include "ff.h"
+#endif
+
+#if defined(BUILTIN_QSORT)
 #include "qsort.h"
+#endif
+
+#if defined(BUILTIN_PRINTF)
 #include "vsnprintf.h"
 #include "vsscanf.h"
 #endif
@@ -82,14 +95,14 @@ struct sys_dir_t {
   HANDLE handle;
   WIN32_FIND_DATA ffd;
   char buf[FILE_PATH];
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
   DIR dir;
 #else
   DIR *dir;
 #endif
 };
 
-#if !defined(WINDOWS) && !defined(KERNEL)
+#if !defined(WINDOWS) && !defined(NO_NETWORK)
 #define closesocket(s) close(s)
 #endif
 
@@ -106,7 +119,7 @@ void sys_init(void) {
 #endif
 }
 
-#if !defined(KERNEL)
+#if !defined(NO_NETWORK)
 static int socket_select(int socket, uint32_t us, int nf) {
 #if defined(WINDOWS)
   TIMEVAL tv;
@@ -136,7 +149,7 @@ static int socket_select(int socket, uint32_t us, int nf) {
 }
 #endif
 
-#if defined(KERNEL)
+#if defined(BUILTIN_FILEIO)
 #define TAG_FD "SYS_FD"
 
 #define FD_FILE   1
@@ -427,16 +440,32 @@ static int fd_write(fd_t *f, uint8_t *buf, int n) {
 }
 #endif
 
+#if defined(BAREMETAL)
+#define BAREMETAL_TIMECOUNTER 0x00
+#define BAREMETAL_DELAY       0x72
+
+static uint64_t baremetal_system(uint64_t function, uint64_t var1, uint64_t var2) {
+  uint64_t tlong;
+  __asm__ __volatile__ ("call *0x00100040" : "=a"(tlong) : "c"(function), "a"(var1), "d"(var2));
+  return tlong;
+}
+#endif
+
 void sys_usleep(uint32_t us) {
-#if defined(KERNEL) && defined(RPI)
+#if defined(BAREMETAL)
+#if defined(RPI)
   bcm2835_delayMicroseconds(us);
+#else
+  // XXX implement usleep for BAREMETAL
+  baremetal_system(BAREMETAL_DELAY, us, 0);
+#endif
 #else
   usleep(us);
 #endif
 }
 
 char *sys_getenv(char *name) {
-#if defined(KERNEL)
+#if defined(BAREMETAL)
   return NULL;
 #else
   return getenv(name);
@@ -522,7 +551,7 @@ int sys_language(char *language, int len) {
 }
 
 uint32_t sys_get_pid(void) {
-#if KERNEL
+#if BAREMETAL
   return 0;
 #else
   return getpid();
@@ -530,7 +559,9 @@ uint32_t sys_get_pid(void) {
 }
 
 uint32_t sys_get_tid(void) {
-#if defined(WINDOWS)
+#if defined(BAREMETAL)
+  return 0;
+#elif defined(WINDOWS)
   return GetCurrentThreadId();
 #elif defined(LINUX)
   return syscall(SYS_gettid);
@@ -550,7 +581,7 @@ int sys_errno(void) {
   err = GetLastError();
   if (!err) err = WSAGetLastError();
   return err;
-#elif defined(KERNEL)
+#elif defined(BAREMETAL)
   return 0;
 #else
   return errno;
@@ -558,7 +589,7 @@ int sys_errno(void) {
 }
 
 void sys_strerror(int err, char *msg, int len) {
-#if defined(KERNEL)
+#if defined(BAREMETAL)
   msg[0] = 0;
 #elif defined(WINDOWS)
   int i;
@@ -596,7 +627,7 @@ sys_dir_t *sys_opendir(const char *pathname) {
     return NULL;
   }
 
-#if defined(KERNEL)
+#if defined(BUILTIN_FILEIO)
   if (f_opendir(&dir->dir, pathname) != FR_OK) {
     debug_errno("SYS", "opendir(\"%s\")", pathname);
     sys_free(dir);
@@ -637,7 +668,7 @@ int sys_readdir(sys_dir_t *dir, char *name, int len) {
     if (!FindNextFile(dir->handle, &dir->ffd)) return -1;
   }
   sys_strncpy(name, dir->ffd.cFileName, len);
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
   FILINFO fno;
   if (f_readdir(&dir->dir, &fno) != FR_OK) {
     return -1;
@@ -676,6 +707,9 @@ int sys_rewinddir(sys_dir_t *dir) {
         r = 0;
       }
     }
+#elif defined(BUILTIN_FILEIO)
+    f_rewinddir(&dir->dir);
+    r = 0;
 #elif defined(LINUX)
     rewinddir(dir->dir);
     r = 0;
@@ -692,7 +726,7 @@ int sys_closedir(sys_dir_t *dir) {
 #if defined(WINDOWS)
     FindClose(dir->handle);
     r = 0;
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
     r = f_closedir(&dir->dir) == FR_OK ? 0 : -1;
 #else
     r = closedir(dir->dir);
@@ -711,7 +745,7 @@ int sys_chdir(char *path) {
 #if defined(WINDOWS)
     normalize_path(path, buf, FILE_PATH);
     r = chdir(buf);
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
     sys_strncpy(buf, path, FILE_PATH);
     r = f_chdir(buf) == FR_OK ? 0 : -1;
 #else
@@ -726,7 +760,7 @@ int sys_chdir(char *path) {
 int sys_getcwd(char *buf, int len) {
   int r;
 
-#if defined(KERNEL)
+#if defined(BUILTIN_FILEIO)
   r = f_getcwd(buf, len) == FR_OK;
 #else
   r = getcwd(buf, len) ? 0 : -1;
@@ -758,7 +792,7 @@ int sys_open(const char *pathname, int flags) {
 
   r = fd_open(FD_FILE, handle, NULL, NULL, -1);
 
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
   FIL fil;
   BYTE fmode = 0;
   int rd, wr;
@@ -820,7 +854,7 @@ int sys_create(const char *pathname, int flags, uint32_t mode) {
   }
 
   r = fd_open(FD_FILE, handle, NULL, NULL, -1);
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
 
   FIL fil;
   BYTE fmode = FA_CREATE_ALWAYS;
@@ -865,7 +899,7 @@ int sys_create(const char *pathname, int flags, uint32_t mode) {
 // return  0: fd is not set within tv
 // return  1, fd is set
 int sys_select(int fd, uint32_t us) {
-#if defined(KERNEL)
+#if defined(BAREMETAL)
   return -1;
 #elif defined(WINDOWS)
   fd_t *f;
@@ -941,7 +975,7 @@ int sys_fdisset(int n, sys_fdset_t *fds) {
 }
 
 int sys_select_fds(int nfds, sys_fdset_t *readfds, sys_fdset_t *writefds, sys_fdset_t *exceptfds, sys_timeval_t *timeout) {
-#if defined(KERNEL)
+#if defined(BAREMETAL)
   return -1;
 #else
   fd_set rfds, wfds, efds;
@@ -1113,7 +1147,7 @@ int sys_read_timeout(int fd, uint8_t *buf, int len, int *nread, uint32_t us) {
 
   return r;
 
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
 
   fd_t *f;
 
@@ -1173,7 +1207,7 @@ int sys_write(int fd, uint8_t *buf, int len) {
     return -1;
   }
 
-#if defined(WINDOWS) || defined(KERNEL)
+#if defined(WINDOWS) || defined(BUILTIN_FILEIO)
   fd_t *f;
 
   if ((f = ptr_lock(fd, TAG_FD)) == NULL) {
@@ -1242,7 +1276,7 @@ int64_t sys_seek(int fd, int64_t offset, sys_seek_t whence) {
 
   ptr_unlock(fd, TAG_FD);
 
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
   fd_t *f;
   int32_t pos;
 
@@ -1302,7 +1336,7 @@ int sys_truncate(int fd, int64_t offset) {
 
   ptr_unlock(fd, TAG_FD);
 
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
   fd_t *f;
 
   if ((f = ptr_lock(fd, TAG_FD)) == NULL) {
@@ -1348,7 +1382,7 @@ int sys_pipe(int *fd) {
   fd[1] = fd1;
 
   return 0;
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
   return -1;
 #else
   if (socketpair(AF_UNIX, SOCK_STREAM, 0, fd) == -1) {
@@ -1364,7 +1398,7 @@ int sys_pipe(int *fd) {
 // return  0: nothing to read from fd
 // return  1, something to read from fd
 int sys_peek(int fd) {
-#if defined(KERNEL)
+#if defined(BUILTIN_FILEIO)
   return 0;
 #else
   int r;
@@ -1412,7 +1446,7 @@ int sys_fstat(int fd, sys_stat_t *st) {
     }
   }
 
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
   FILINFO fno;
   fd_t *f;
 
@@ -1460,7 +1494,7 @@ int sys_stat(const char *pathname, sys_stat_t *st) {
   int r = -1;
 
   if (pathname && st) {
-#if defined(KERNEL)
+#if defined(BUILTIN_FILEIO)
     FILINFO fno;
 
     sys_strncpy(buf, pathname, FILE_PATH);
@@ -1521,6 +1555,8 @@ int sys_statfs(const char *pathname, sys_statfs_t *st) {
     st->free = lpTotalNumberOfFreeBytes.QuadPart;
     r = 0;
   }
+#elif defined(BAREMETAL)
+  r = -1;
 #elif defined(LINUX)
   struct statfs sb;
 
@@ -1543,7 +1579,7 @@ int sys_statfs(const char *pathname, sys_statfs_t *st) {
 int sys_close(int fd) {
   int r = -1;
 
-#if defined(WINDOWS) || defined(KERNEL)
+#if defined(WINDOWS) || defined(BUILTIN_FILEIO)
   r = ptr_free(fd, TAG_FD);
 #else
   if (fd != -1) {
@@ -1562,7 +1598,7 @@ int sys_rename(const char *pathname1, const char *pathname2) {
   normalize_path(pathname1, buf1, FILE_PATH);
   normalize_path(pathname2, buf2, FILE_PATH);
   r = rename(buf1, buf2);
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
   sys_strncpy(buf1, pathname1, FILE_PATH);
   sys_strncpy(buf2, pathname2, FILE_PATH);
   r = f_rename(buf1, buf2) == FR_OK ? 0 : -1;
@@ -1589,7 +1625,7 @@ int sys_unlink(const char *pathname) {
   if (r == -1) {
     debug_errno("SYS", "unlink(\"%s\")", buf);
   }
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
   sys_strncpy(buf, pathname, FILE_PATH);
   r = f_unlink(buf) == FR_OK ? 0 : -1;
   if (r == -1) {
@@ -1614,7 +1650,7 @@ int sys_rmdir(const char *pathname) {
 #if defined(WINDOWS)
   normalize_path(pathname, buf, FILE_PATH);
   r = rmdir(buf);
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
   sys_strncpy(buf, pathname, FILE_PATH);
   r = f_rmdir(buf) == FR_OK ? 0 : -1;
 #else
@@ -1645,7 +1681,7 @@ int sys_mkdir(const char *pathname) {
   if (r == -1) {
     debug_errno("SYS", "mkdir(\"%s\")", buf);
   }
-#elif defined(KERNEL)
+#elif defined(BUILTIN_FILEIO)
   sys_strncpy(buf, pathname, FILE_PATH);
   r = f_mkdir(buf) == FR_OK ? 0 : -1;
   if (r == -1) {
@@ -1663,7 +1699,7 @@ int sys_mkdir(const char *pathname) {
 }
 
 int sys_serial_open(char *device, char *word, int baud) {
-#if defined(KERNEL)
+#if defined(BAREMETAL)
   return -1;
 #elif defined(WINDOWS)
   HANDLE handle, eventr, eventw;
@@ -1795,7 +1831,7 @@ int sys_serial_open(char *device, char *word, int baud) {
 }
 
 int sys_serial_baud(int serial, int baud) {
-#if defined(WINDOWS) || defined(KERNEL)
+#if defined(WINDOWS) || defined(BAREMETAL)
   debug(DEBUG_ERROR, "SYS", "sys_serial_baud not implemented");
   return -1;
 #else
@@ -1867,7 +1903,7 @@ int sys_serial_baud(int serial, int baud) {
 }
 
 int sys_serial_word(int serial, char *word) {
-#if defined(WINDOWS) || defined(KERNEL)
+#if defined(WINDOWS) || defined(BAREMETAL)
   debug(DEBUG_ERROR, "SYS", "sys_serial_word not implemented");
   return -1;
 #else
@@ -1931,7 +1967,7 @@ int sys_serial_word(int serial, char *word) {
 }
 
 void *sys_tty_raw(int fd) {
-#if defined(WINDOWS) || defined(KERNEL)
+#if defined(WINDOWS) || defined(BAREMETAL)
   return NULL;
 #else
   struct termios term;
@@ -1952,7 +1988,7 @@ void *sys_tty_raw(int fd) {
 }
 
 int sys_tty_restore(int fd, void *p) {
-#if defined(WINDOWS) || defined(KERNEL)
+#if defined(WINDOWS) || defined(BAREMETAL)
   return 0;
 #else
   int r = -1;
@@ -1967,7 +2003,7 @@ int sys_tty_restore(int fd, void *p) {
 }
 
 int sys_termsize(int fd, int *cols, int *rows) {
-#if defined(WINDOWS) || defined(KERNEL)
+#if defined(WINDOWS) || defined(BAREMETAL)
   return -1;
 #else
   struct winsize ws;
@@ -1985,6 +2021,7 @@ int sys_termsize(int fd, int *cols, int *rows) {
 #endif
 }
 
+#ifndef BAREMETAL
 int sys_rand(void) {
   return rand();
 }
@@ -1992,9 +2029,10 @@ int sys_rand(void) {
 void sys_srand(unsigned int seed) {
   return srand(seed);
 }
+#endif
 
 int sys_isatty(int fd) {
-#if defined(WINDOWS) || defined(KERNEL)
+#if defined(WINDOWS) || defined(BAREMETAL)
   return 0;
 #else
   return isatty(fd);
@@ -2002,7 +2040,7 @@ int sys_isatty(int fd) {
 }
 
 int sys_daemonize(void) {
-#if defined(WINDOWS) || defined(KERNEL)
+#if defined(WINDOWS) || defined(BAREMETAL)
   return -1;
 #else
   pid_t pid;
@@ -2067,19 +2105,28 @@ int sys_daemonize(void) {
 }
 
 static int my_clock_gettime(clockid_t clockid, struct timespec *tp) {
-#if defined(KERNEL) && defined(RPI)
+#if (BAREMETAL)
+#if defined(RPI)
   uint64_t t = bcm2835_st_read();
   tp->tv_sec = t / 1000000;
   t = t % 1000000;;
   tp->tv_nsec = t * 1000;
   return 0;
 #else
+  // XXX implement clock_gettime for BAREMETAL
+  uint64_t t = baremetal_system(BAREMETAL_TIMECOUNTER, 0, 0);
+  tp->tv_sec = t / 1000000;
+  t = t % 1000000;;
+  tp->tv_nsec = t * 1000;
+  return 0;
+#endif // RPI
+#else
   return clock_gettime(clockid, tp);
 #endif
 }
 
 uint64_t sys_time(void) {
-#if defined(KERNEL) && defined(RPI)
+#if defined(BAREMETAL)
   struct timespec t;
   my_clock_gettime(CLOCK_REALTIME, &t);
   return t.tv_sec;
@@ -2193,7 +2240,7 @@ int64_t sys_get_thread_time(void) {
 }
 
 int sys_set_thread_name(char *name) {
-#if defined(LINUX)
+#if defined(LINUX) && !defined(NO_PTHREAD)
 #if !defined pthread_setname_np
   extern int pthread_setname_np (pthread_t __target_thread, const char *__name);
 #endif
@@ -2202,7 +2249,7 @@ int sys_set_thread_name(char *name) {
   return 0;
 }
 
-#if !defined(WINDOWS) && !defined(KERNEL)
+#if !defined(WINDOWS) && !defined(NO_PTHREAD)
 static void sys_set_signals(int op) {
   sigset_t set;
 
@@ -2221,19 +2268,19 @@ static void sys_set_signals(int op) {
 #endif
 
 void sys_block_signals(void) {
-#if !defined(WINDOWS) && !defined(KERNEL)
+#if !defined(WINDOWS) && !defined(NO_PTHREAD)
   sys_set_signals(SIG_BLOCK);
 #endif
 }
 
 void sys_unblock_signals(void) {
-#if !defined(WINDOWS) && !defined(KERNEL)
+#if !defined(WINDOWS) && !defined(NO_PTHREAD)
   sys_set_signals(SIG_UNBLOCK);
 #endif
 }
 
 void sys_install_handler(int signum, void (*handler)(int)) {
-#if !defined(KERNEL)
+#if !defined(BAREMETAL)
 #if defined(WINDOWS)
   signal(signum, handler);
 #else
@@ -2246,7 +2293,7 @@ void sys_install_handler(int signum, void (*handler)(int)) {
 }
 
 void sys_wait(int *status) {
-#if !defined(WINDOWS) && !defined(KERNEL)
+#if !defined(WINDOWS) && !defined(BAREMETAL)
   wait(status);
 #endif
 }
@@ -2256,7 +2303,7 @@ void *sys_lib_load(char *libname, int *first_load) {
 
   *first_load = 0;
 
-#if defined(NODLIB)
+#if defined(NO_DLIB)
   return NULL;
 #elif defined(WINDOWS)
   char buf[FILE_PATH];
@@ -2336,7 +2383,7 @@ void *sys_lib_load(char *libname, int *first_load) {
 void *sys_lib_defsymbol(void *lib, char *name, int mandatory) {
   void *sym;
 
-#if defined(NODLIB)
+#if defined(NO_DLIB)
   sym = NULL;
 #elif defined(WINDOWS)
   sym = (void *)GetProcAddress((HMODULE)lib, name);
@@ -2357,7 +2404,7 @@ void *sys_lib_defsymbol(void *lib, char *name, int mandatory) {
 }
 
 int sys_lib_close(void *lib) {
-#if defined(NODLIB)
+#if defined(NO_DLIB)
   return 0;
 #elif defined(WINDOWS)
   return FreeLibrary((HMODULE)lib);
@@ -2367,7 +2414,7 @@ int sys_lib_close(void *lib) {
 }
 
 void sys_exit(int r) {
-#if !defined(KERNEL)
+#if !defined(BAREMETAL)
   exit(r);
 #endif
 }
@@ -2378,7 +2425,7 @@ void sys_set_finish(int status) {
   thread_set_flags(FLAG_FINISH);
 }
 
-#ifndef KERNEL
+#ifndef NO_NETWORK
 
 static const char *sys_inet_ntop(int af, const void *a0, char *s, uint32_t l) {
   const unsigned char *a = a0;
@@ -2634,7 +2681,7 @@ static int sys_tcpip_fill_addr(struct sockaddr_storage *a, char *host, int port,
 #endif
 
 uint32_t sys_socket_ipv4(char *host) {
-#if defined(KERNEL)
+#if defined(NO_NETWORK)
   return -1;
 #else
   struct sockaddr_storage a;
@@ -2652,14 +2699,14 @@ uint32_t sys_socket_ipv4(char *host) {
 }
 
 int sys_socket_fill_addr(void *a, char *host, int port, int *len) {
-#if defined(KERNEL)
+#if defined(NO_NETWORK)
   return -1;
 #else
   return sys_tcpip_fill_addr((struct sockaddr_storage *)a, host, port, len, 0);
 #endif
 }
 
-#if !defined(KERNEL)
+#if !defined(NO_NETWORK)
 
 static int sys_tcpip_type(int *type, int *proto) {
   switch (*type) {
@@ -2749,7 +2796,7 @@ static int sys_tcpip_connect(int sock, struct sockaddr *addr, int addrlen, uint3
 #endif
 
 int sys_socket_open_connect_timeout(char *host, int port, int type, uint32_t us) {
-#if defined(KERNEL)
+#if defined(NO_NETWORK)
   return -1;
 #else
   struct sockaddr_storage addr;
@@ -2777,7 +2824,7 @@ int sys_socket_open_connect(char *host, int port, int type) {
 }
 
 int sys_socket_open(int type, int ipv6) {
-#if defined(KERNEL)
+#if defined(NO_NETWORK)
   return -1;
 #else
   int sock, addrlen;
@@ -2795,7 +2842,7 @@ int sys_socket_open(int type, int ipv6) {
 }
 
 int sys_socket_connect_timeout(int sock, char *host, int port, uint32_t us) {
-#if defined(KERNEL)
+#if defined(NO_NETWORK)
   return -1;
 #else
   struct sockaddr_storage addr;
@@ -2839,7 +2886,7 @@ int sys_socket_connect(int sock, char *host, int port) {
   return sys_socket_connect_timeout(sock, host, port, -1);
 }
 
-#if !defined(KERNEL)
+#if !defined(NO_NETWORK)
 static int sys_tcpip_bind(int sock, char *host, int *pport) {
   struct sockaddr_storage addr;
   struct sockaddr_in *addr4;
@@ -2935,7 +2982,7 @@ static int sys_tcpip_bind(int sock, char *host, int *pport) {
 #endif
 
 int sys_socket_binds(int sock, char *host, int *port) {
-#if defined(KERNEL)
+#if defined(NO_NETWORK)
   return -1;
 #elif defined(WINDOWS)
   fd_t *f;
@@ -2956,7 +3003,7 @@ int sys_socket_binds(int sock, char *host, int *port) {
 }
 
 int sys_socket_listen(int sock, int n) {
-#if defined(KERNEL)
+#if defined(NO_NETWORK)
   return -1;
 #else
   if (listen(sock, n) == -1) {
@@ -2969,7 +3016,7 @@ int sys_socket_listen(int sock, int n) {
 }
 
 int sys_socket_bind(char *host, int *port, int type) {
-#if defined(KERNEL)
+#if defined(NO_NETWORK)
   return -1;
 #else
   struct sockaddr_storage addr;
@@ -2999,7 +3046,7 @@ int sys_socket_bind(char *host, int *port, int type) {
 #endif
 }
 
-#if !defined(KERNEL)
+#if !defined(NO_NETWORK)
 static int sys_tcpip_bind_connect(char *src_host, int src_port, char *host, int port, int type) {
   struct sockaddr_storage src_addr, addr;
   int sock, addrlen, src_ipv6, ipv6, len;
@@ -3041,7 +3088,7 @@ static int sys_tcpip_bind_connect(char *src_host, int src_port, char *host, int 
 #endif
 
 int sys_socket_bind_connect(char *src_host, int src_port, char *host, int port, int type) {
-#if defined(KERNEL)
+#if defined(NO_NETWORK)
   return -1;
 #elif defined(WINDOWS)
   int sock;
@@ -3056,7 +3103,7 @@ int sys_socket_bind_connect(char *src_host, int src_port, char *host, int port, 
 #endif
 }
 
-#if !defined(KERNEL)
+#if !defined(NO_NETWORK)
 static int sys_tcpip_accept(int sock, char *host, int hlen, int *port, sys_timeval_t *tv, int nf) {
   struct sockaddr_storage addr;
   struct sockaddr_in *addr4;
@@ -3115,7 +3162,7 @@ static int sys_tcpip_accept(int sock, char *host, int hlen, int *port, sys_timev
 #endif
 
 int sys_socket_accept(int sock, char *host, int hlen, int *port, sys_timeval_t *tv) {
-#if defined(KERNEL)
+#if defined(NO_NETWORK)
   return -1;
 #elif defined(WINDOWS)
   fd_t *f;
@@ -3137,7 +3184,7 @@ int sys_socket_accept(int sock, char *host, int hlen, int *port, sys_timeval_t *
 #endif
 }
 
-#if !defined(KERNEL)
+#if !defined(NO_NETWORK)
 static int sys_tcpip_sendto(int sock, char *host, int port, unsigned char *buf, int n) {
   struct sockaddr_storage addr;
   int len, r;
@@ -3170,14 +3217,14 @@ int sys_socket_sendto(int sock, char *host, int port, unsigned char *buf, int n)
   }
 
   ptr_unlock(sock, TAG_FD);
-#elif !defined(KERNEL)
+#elif !defined(NO_NETWORK)
   r = sys_tcpip_sendto(sock, host, port, buf, n);
 #endif
 
   return r;
 }
 
-#if !defined(KERNEL)
+#if !defined(NO_NETWORK)
 static int sys_tcpip_recvfrom(int sock, char *host, int hlen, int *port, unsigned char *buf, int n, sys_timeval_t *tv, int nf) {
   struct sockaddr_storage addr;
   struct sockaddr_in *addr4;
@@ -3237,7 +3284,7 @@ int sys_socket_recvfrom(int sock, char *host, int hlen, int *port, unsigned char
   }
 
   ptr_unlock(sock, TAG_FD);
-#elif !defined(KERNEL)
+#elif !defined(NO_NETWORK)
   r = sys_tcpip_recvfrom(sock, host, hlen, port, buf, n, tv, 1);
 #endif
 
@@ -3245,7 +3292,7 @@ int sys_socket_recvfrom(int sock, char *host, int hlen, int *port, unsigned char
 }
 
 int sys_setsockopt(int sock, int level, int optname, const void *optval, int optlen) {
-#if defined(KERNEL)
+#if defined(NO_NETWORK)
   return -1;
 #else
   int ilevel, ioptname, r = -1;
@@ -3314,7 +3361,7 @@ int sys_socket_shutdown(int sock, int dir) {
   }
 
   ptr_unlock(sock, TAG_FD);
-#elif !defined(KERNEL)
+#elif !defined(NO_NETWORK)
   int d = 0;
 
   if (dir & SYS_SHUTDOWN_RD) d |= SHUT_RD;
@@ -3327,7 +3374,7 @@ int sys_socket_shutdown(int sock, int dir) {
 }
 
 int sys_fork_exec(char *filename, char *argv[], int fd) {
-#if defined(WINDOWS) || defined(KERNEL)
+#if defined(WINDOWS) || defined(BAREMETAL)
   return -1;
 #else
   char *envp[] = { NULL };
@@ -3381,7 +3428,7 @@ int sys_tmpname(char *buf, int max) {
 }
 #endif
 
-#if !defined(KERNEL)
+#if !defined(BUILTIN_FILEIO)
 int sys_mkstempfile(char *buf) {
   return mkstemp(buf);
 }
@@ -3410,14 +3457,14 @@ double sys_fabs(double x) {
   return x < 0 ? -x : x;
 }
 
-#if !defined(KERNEL)
+#if !defined(BUILTIN_STRTOD)
 double sys_strtod(const char *s, char **p) {
   return strtod(s, p);
 }
 #endif
 
 void sys_qsort(void *base, sys_size_t nmemb, sys_size_t size, int (*compar)(const void *, const void *)) {
-#if defined(KERNEL)
+#if defined(BUILTIN_QSORT)
   return my_qsort(base, nmemb, size, compar);
 #else
   return qsort(base, nmemb, size, compar);
@@ -3430,7 +3477,7 @@ int sys_vsprintf(char *str, const char *format, sys_va_list ap) {
 }
 
 int sys_vsnprintf(char *str, sys_size_t size, const char *format, sys_va_list ap) {
-#if defined(KERNEL)
+#if defined(BUILTIN_PRINTF)
   return my_vsnprintf(str, size, format, ap);
 #else
   return vsnprintf(str, size, format, ap);
@@ -3442,7 +3489,7 @@ int sys_sscanf(const char *str, const char *format, ...) {
   int r;
 
   sys_va_start(ap, format);
-#if defined(KERNEL)
+#if defined(BUILTIN_PRINTF)
   r = my_vsscanf(str, format, ap);
 #else
   r = vsscanf(str, format, ap);
@@ -3453,7 +3500,7 @@ int sys_sscanf(const char *str, const char *format, ...) {
 }
 
 sys_size_t sys_getpagesize(void) {
-#if defined(WINDOWS) || defined(KERNEL)
+#if defined(WINDOWS) || defined(BAREMETAL)
   return 4096; // XXX
 #else
   return sysconf(_SC_PAGE_SIZE);
@@ -3461,15 +3508,19 @@ sys_size_t sys_getpagesize(void) {
 }
 
 int sys_setjmp(sys_jmp_buf env) {
-#if !defined(KERNEL)
-  return setjmp(env);
+#if defined(BAREMETAL)
+  // XXX implement setjmp for BAREMETAL
+  return __builtin_setjmp(env);
 #else
-  return 0;
+  return setjmp(env);
 #endif
 }
 
 void sys_longjmp(sys_jmp_buf env, int val) {
-#if !defined(KERNEL)
+#if defined(BAREMETAL)
+  // XXX implement longjmp for BAREMETAL
+  __builtin_longjmp(env, 1);
+#else
   longjmp(env, val);
 #endif
 }

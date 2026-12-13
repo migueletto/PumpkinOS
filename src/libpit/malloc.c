@@ -1,21 +1,24 @@
 #include "sys.h"
 
-#if defined(KERNEL)
+#if defined(BUILTIN_ALLOC)
 
 #include "custom_malloc.h"
 
 #define HEAP_SIZE 256 * 1024 * 1024
+//#define HEAP_SIZE 1024 * 1024
 static uint8_t heap_buffer[HEAP_SIZE];
 static HEAP_INFO_t heap;
 
 void malloc_init(void) {
+  sys_memset(&heap, 0, sizeof(HEAP_INFO_t));
   heap.pHeap = heap_buffer;
   heap.heapSize = HEAP_SIZE;
+  heap.align = 4;
   CustomMallocInit(&heap);
 }
 
 void *sys_malloc(sys_size_t size) {
-  return CustomMalloc(&heap, size);
+  return CustomMalloc(&heap, (uint32_t)size);
 }
 
 void sys_free(void *ptr) {

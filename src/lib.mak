@@ -2,7 +2,7 @@ OBJS=$(SOURCE:%.c=%.o)
 LIB=$(BIN)/$(PROGRAM)
 ARCMD=$(AR) -cr
 
-ifdef NODLIB
+ifdef NO_DLIB
 
 $(LIB).a: $(OBJS)
 	@echo Creating $(PROGRAM).a
