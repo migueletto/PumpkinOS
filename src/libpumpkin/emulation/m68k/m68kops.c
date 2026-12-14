@@ -36484,9 +36484,15 @@ static const opcode_handler_struct m68k_opcode_handler_table[1968] =
 };
 
 
-static void delay(char *label, int n) {
-  debug(1, "XXX", "%s %d", label, n);
-  sys_usleep(2000000);
+static void (*m68ki_instruction_jump_table[0x10000])(m68k_state_t *m68k_state);
+static unsigned char m68ki_cycles[5][0x10000];
+
+void *m68k_get_instruction_jump_table(void) {
+  return m68ki_instruction_jump_table;
+}
+
+void *m68k_get_cycles(uint32_t i) {
+  return &m68ki_cycles[i][0];
 }
 
 /* Build the opcode handler jump table */
@@ -36499,15 +36505,15 @@ void m68ki_build_opcode_table(void)
 	int j;
 	int k;
 
-delay("passo", 1);
-	for(i = 0; i < 0x10000; i++)
+	for(i = 0; i < 0x10; i++)
 	{
 		/* default to illegal */
 		m68ki_instruction_jump_table[i] = m68k_op_illegal;
-		for(k=0;k<NUM_CPU_TYPES;k++)
+	}
+	for(k=0;k<NUM_CPU_TYPES;k++) {
+		for(i = 0; i < 0x10000; i++)
 			m68ki_cycles[k][i] = 0;
 	}
-delay("passo", 2);
 
 	ostruct = m68k_opcode_handler_table;
 	while(ostruct->mask != 0xff00)
@@ -36523,7 +36529,6 @@ delay("passo", 2);
 		}
 		ostruct++;
 	}
-delay("passo", 3);
 	while(ostruct->mask == 0xff00)
 	{
 		for(i = 0;i <= 0xff;i++)
@@ -36534,7 +36539,6 @@ delay("passo", 3);
 		}
 		ostruct++;
 	}
-delay("passo", 4);
 	while(ostruct->mask == 0xf1f8)
 	{
 		for(i = 0;i < 8;i++)
@@ -36560,7 +36564,6 @@ delay("passo", 4);
 		}
 		ostruct++;
 	}
-delay("passo", 5);
 	while(ostruct->mask == 0xfff0)
 	{
 		for(i = 0;i <= 0x0f;i++)
@@ -36571,7 +36574,6 @@ delay("passo", 5);
 		}
 		ostruct++;
 	}
-delay("passo", 6);
 	while(ostruct->mask == 0xf1ff)
 	{
 		for(i = 0;i <= 0x07;i++)
@@ -36582,7 +36584,6 @@ delay("passo", 6);
 		}
 		ostruct++;
 	}
-delay("passo", 7);
 	while(ostruct->mask == 0xfff8)
 	{
 		for(i = 0;i <= 0x07;i++)
@@ -36593,7 +36594,6 @@ delay("passo", 7);
 		}
 		ostruct++;
 	}
-delay("passo", 8);
 	while(ostruct->mask == 0xffff)
 	{
 		m68ki_instruction_jump_table[ostruct->match] = ostruct->opcode_handler;
@@ -36601,7 +36601,6 @@ delay("passo", 8);
 			m68ki_cycles[k][ostruct->match] = ostruct->cycles[k];
 		ostruct++;
 	}
-delay("passo", 9);
 }
 
 

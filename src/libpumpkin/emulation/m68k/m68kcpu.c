@@ -802,7 +802,8 @@ void m68k_set_cpu_type(unsigned int cpu_type)
 			M68K_CPU_TYPE         = CPU_TYPE_000;
 			CPU_ADDRESS_MASK = 0x00ffffff;
 			CPU_SR_MASK      = 0xa71f; /* T1 -- S  -- -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
-			CYC_INSTRUCTION  = m68ki_cycles[0];
+			//CYC_INSTRUCTION  = &m68ki_cycles[0][0];
+			CYC_INSTRUCTION  = (uint8_t *)m68k_get_cycles(0);
 			CYC_EXCEPTION    = m68ki_exception_cycle_table[0];
 			CYC_BCC_NOTAKE_B = -2;
 			CYC_BCC_NOTAKE_W = 2;
@@ -824,7 +825,8 @@ void m68k_set_cpu_type(unsigned int cpu_type)
 			M68K_CPU_TYPE         = CPU_TYPE_010;
 			CPU_ADDRESS_MASK = 0x00ffffff;
 			CPU_SR_MASK      = 0xa71f; /* T1 -- S  -- -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
-			CYC_INSTRUCTION  = m68ki_cycles[1];
+			//CYC_INSTRUCTION  = &m68ki_cycles[1][0];
+			CYC_INSTRUCTION  = m68k_get_cycles(1);
 			CYC_EXCEPTION    = m68ki_exception_cycle_table[1];
 			CYC_BCC_NOTAKE_B = -4;
 			CYC_BCC_NOTAKE_W = 0;
@@ -841,7 +843,8 @@ void m68k_set_cpu_type(unsigned int cpu_type)
 			M68K_CPU_TYPE         = CPU_TYPE_EC020;
 			CPU_ADDRESS_MASK = 0x00ffffff;
 			CPU_SR_MASK      = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
-			CYC_INSTRUCTION  = m68ki_cycles[2];
+			//CYC_INSTRUCTION  = &m68ki_cycles[2][0];
+			CYC_INSTRUCTION  = m68k_get_cycles(2);
 			CYC_EXCEPTION    = m68ki_exception_cycle_table[2];
 			CYC_BCC_NOTAKE_B = -2;
 			CYC_BCC_NOTAKE_W = 0;
@@ -858,7 +861,8 @@ void m68k_set_cpu_type(unsigned int cpu_type)
 			M68K_CPU_TYPE         = CPU_TYPE_020;
 			CPU_ADDRESS_MASK = 0xffffffff;
 			CPU_SR_MASK      = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
-			CYC_INSTRUCTION  = m68ki_cycles[2];
+			//CYC_INSTRUCTION  = &m68ki_cycles[2][0];
+			CYC_INSTRUCTION  = m68k_get_cycles(2);
 			CYC_EXCEPTION    = m68ki_exception_cycle_table[2];
 			CYC_BCC_NOTAKE_B = -2;
 			CYC_BCC_NOTAKE_W = 0;
@@ -875,7 +879,8 @@ void m68k_set_cpu_type(unsigned int cpu_type)
 			M68K_CPU_TYPE         = CPU_TYPE_030;
 			CPU_ADDRESS_MASK = 0xffffffff;
 			CPU_SR_MASK      = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
-			CYC_INSTRUCTION  = m68ki_cycles[3];
+			//CYC_INSTRUCTION  = &m68ki_cycles[3][0];
+			CYC_INSTRUCTION  = m68k_get_cycles(3);
 			CYC_EXCEPTION    = m68ki_exception_cycle_table[3];
 			CYC_BCC_NOTAKE_B = -2;
 			CYC_BCC_NOTAKE_W = 0;
@@ -892,7 +897,8 @@ void m68k_set_cpu_type(unsigned int cpu_type)
 			M68K_CPU_TYPE         = CPU_TYPE_EC030;
 			CPU_ADDRESS_MASK = 0xffffffff;
 			CPU_SR_MASK          = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
-			CYC_INSTRUCTION  = m68ki_cycles[3];
+			//CYC_INSTRUCTION  = &m68ki_cycles[3][0];
+			CYC_INSTRUCTION  = m68k_get_cycles(3);
 			CYC_EXCEPTION    = m68ki_exception_cycle_table[3];
 			CYC_BCC_NOTAKE_B = -2;
 			CYC_BCC_NOTAKE_W = 0;
@@ -909,7 +915,8 @@ void m68k_set_cpu_type(unsigned int cpu_type)
 			M68K_CPU_TYPE         = CPU_TYPE_040;
 			CPU_ADDRESS_MASK = 0xffffffff;
 			CPU_SR_MASK      = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
-			CYC_INSTRUCTION  = m68ki_cycles[4];
+			//CYC_INSTRUCTION  = &m68ki_cycles[4][0];
+			CYC_INSTRUCTION  = m68k_get_cycles(4);
 			CYC_EXCEPTION    = m68ki_exception_cycle_table[4];
 			CYC_BCC_NOTAKE_B = -2;
 			CYC_BCC_NOTAKE_W = 0;
@@ -926,7 +933,8 @@ void m68k_set_cpu_type(unsigned int cpu_type)
 			M68K_CPU_TYPE         = CPU_TYPE_EC040;
 			CPU_ADDRESS_MASK = 0xffffffff;
 			CPU_SR_MASK      = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
-			CYC_INSTRUCTION  = m68ki_cycles[4];
+			//CYC_INSTRUCTION  = &m68ki_cycles[4][0];
+			CYC_INSTRUCTION  = m68k_get_cycles(4);
 			CYC_EXCEPTION    = m68ki_exception_cycle_table[4];
 			CYC_BCC_NOTAKE_B = -2;
 			CYC_BCC_NOTAKE_W = 0;
@@ -942,7 +950,8 @@ void m68k_set_cpu_type(unsigned int cpu_type)
 		case M68K_CPU_TYPE_68LC040:
 			M68K_CPU_TYPE         = CPU_TYPE_LC040;
 			m68ki_cpu.sr_mask          = 0xf71f; /* T1 T0 S  M  -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
-			m68ki_cpu.cyc_instruction  = m68ki_cycles[4];
+			//m68ki_cpu.cyc_instruction  = m68ki_cycles[4];
+			CYC_INSTRUCTION  = m68k_get_cycles(4);
 			m68ki_cpu.cyc_exception    = m68ki_exception_cycle_table[4];
 			m68ki_cpu.cyc_bcc_notake_b = -2;
 			m68ki_cpu.cyc_bcc_notake_w = 0;
@@ -959,7 +968,8 @@ void m68k_set_cpu_type(unsigned int cpu_type)
       M68K_CPU_TYPE    = CPU_TYPE_000;
       CPU_ADDRESS_MASK = 0xffffffff;
       CPU_SR_MASK      = 0xa71f; /* T1 -- S  -- -- I2 I1 I0 -- -- -- X  N  Z  V  C  */
-      CYC_INSTRUCTION  = m68ki_cycles[0];
+      //CYC_INSTRUCTION  = &m68ki_cycles[0][0];
+      CYC_INSTRUCTION  = m68k_get_cycles(0);
       CYC_EXCEPTION    = m68ki_exception_cycle_table[0];
       CYC_BCC_NOTAKE_B = -2;
       CYC_BCC_NOTAKE_W = 2;
@@ -978,6 +988,9 @@ void m68k_set_cpu_type(unsigned int cpu_type)
 /* ASG: removed per-instruction interrupt checks */
 int m68k_execute(m68k_state_t *m68k_state, int num_cycles)
 {
+	typedef void (*m68ki_instruction_jump_t)(m68k_state_t *m68k_state);
+	m68ki_instruction_jump_t *p = m68k_get_instruction_jump_table();
+
 	/* eat up any reset cycles */
 	if (RESET_CYCLES) {
 	    int rc = RESET_CYCLES;
@@ -1027,7 +1040,8 @@ int m68k_execute(m68k_state_t *m68k_state, int num_cycles)
 
 			/* Read an instruction and call its handler */
 			REG_IR = m68ki_read_imm_16();
-			m68ki_instruction_jump_table[REG_IR](m68k_state);
+			//m68ki_instruction_jump_table[REG_IR](m68k_state);
+			p[REG_IR](m68k_state);
 			USE_CYCLES(CYC_INSTRUCTION[REG_IR]);
 
 			if (CALLBACK_INSTR_HOOK2) m68ki_instr_hook2(REG_PPC);
