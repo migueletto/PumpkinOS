@@ -70,9 +70,9 @@ int script_get_object(int pe, int index, script_ref_t *ref) {
 int script_object_get(int pe, script_ref_t obj, script_arg_t *key, script_arg_t *value) {
   if (key->type == SCRIPT_ARG_STRING) {
     OBJ_INTEGER("density", 144);
-    OBJ_INTEGER("width",   640);
-    OBJ_INTEGER("height",  480);
-    OBJ_INTEGER("hdepth",  16);
+    OBJ_INTEGER("width",   1024);
+    OBJ_INTEGER("height",  768);
+    OBJ_INTEGER("hdepth",  32);
     OBJ_INTEGER("depth",   16);
   }
 

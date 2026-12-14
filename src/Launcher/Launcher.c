@@ -2784,9 +2784,11 @@ static Boolean MainFormHandleEvent(EventPtr event) {
       UpdateStatus(frm, data, true);
 
       if (!data->armPluginWarning) {
+#if !defined(BAREMETAL)
         if (pumpkin_get_plugin(armPluginType, sysAnyPluginId) == NULL) {
           FrmAlert(ArmEmulatorAlert);
         }
+#endif
         data->armPluginWarning = true;
       }
 
@@ -3263,7 +3265,10 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
     case 3:
       debug(DEBUG_INFO, PUMPKINOS, "Host OS is SerenityOS");
       break;
+    case 4:
     // 4 used to be Android
+      debug(DEBUG_INFO, PUMPKINOS, "Host OS is baremetal");
+      break;
     // 5 used to be Emscripten
     case 6:
       debug(DEBUG_INFO, PUMPKINOS, "Host OS is Kernel");

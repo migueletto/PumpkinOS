@@ -41,7 +41,7 @@ extern "C" {
 
 #include <limits.h>
 
-#include <setjmp.h>
+//#include <setjmp.h>
 
 /* ======================================================================== */
 /* ==================== ARCHITECTURE-DEPENDANT DEFINES ==================== */

@@ -212,7 +212,7 @@ typedef struct {
   char *name;
 } param_t;
 
-static param_t params[27] = {
+static param_t params[] = {
   { PARAM_WIDTH,        SCRIPT_ARG_INTEGER, "width"        },
   { PARAM_HEIGHT,       SCRIPT_ARG_INTEGER, "height"       },
   { PARAM_DENSITY,      SCRIPT_ARG_INTEGER, "density"      },

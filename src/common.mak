@@ -218,7 +218,7 @@ BUILTIN_PRINTF=1
 BUILTIN_FMODL=1
 BUILTIN_LAUNCHER=1
 BUILTIN_PREFS=1
-OPTFLAGS+=-m64 -nostdlib -nostartfiles -nodefaultlibs -falign-functions=16 -fomit-frame-pointer -mno-red-zone -fno-builtin -fno-stack-protector -DBAREMETAL
+OPTFLAGS+=-m64 -nostdlib -nostartfiles -nodefaultlibs -falign-functions=16 -fomit-frame-pointer -mno-red-zone -fno-builtin -fno-pie -mcmodel=large -DBAREMETAL
 #OPTFLAGS+=-DMUTE_DEBUG
 endif
 

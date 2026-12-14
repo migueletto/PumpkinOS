@@ -217,7 +217,7 @@ static void *ptr_access(const char *file, const char *func, int line, int id, ch
           debug_full(file, func, line, DEBUG_TRACE, "PTR", "locked handle %d (%d) (%s) locking=%d", id, index, tag, locking);
           t = sys_get_clock() - t;
           if (t >= 5000) {
-            debug_full(file, func, line, DEBUG_INFO, "PTR", "lock handle %d (%d) (%s) wait %u us", id, index, tag, (uint32_t)t);
+            //debug_full(file, func, line, DEBUG_INFO, "PTR", "lock handle %d (%d) (%s) wait %u us", id, index, tag, (uint32_t)t);
           }
         }
         break;

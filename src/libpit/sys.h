@@ -6,7 +6,12 @@ extern "C" {
 #endif
 
 #include <stdint.h>
+
+#if defined BAREMETAL
+typedef uint64_t jmp_buf[8];
+#else
 #include <setjmp.h>
+#endif
 
 typedef enum {
   SYS_SEEK_SET, SYS_SEEK_CUR, SYS_SEEK_END
@@ -123,7 +128,9 @@ typedef __builtin_va_list sys_va_list;
 #define sys_va_copy(d,s)  __builtin_va_copy(d,s)
 
 typedef jmp_buf sys_jmp_buf;
+#if !defined BAREMETAL
 typedef struct __jmp_buf_tag *sys_jmp_bufp;
+#endif
 
 void sys_init(void);
 

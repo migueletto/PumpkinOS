@@ -2115,9 +2115,8 @@ static int my_clock_gettime(clockid_t clockid, struct timespec *tp) {
 #else
   // XXX implement clock_gettime for BAREMETAL
   uint64_t t = baremetal_system(BAREMETAL_TIMECOUNTER, 0, 0);
-  tp->tv_sec = t / 1000000;
-  t = t % 1000000;;
-  tp->tv_nsec = t * 1000;
+  tp->tv_sec = t / 1000000000;
+  tp->tv_nsec = t % 1000000000;
   return 0;
 #endif // RPI
 #else
@@ -3507,23 +3506,54 @@ sys_size_t sys_getpagesize(void) {
 #endif
 }
 
-int sys_setjmp(sys_jmp_buf env) {
 #if defined(BAREMETAL)
-  // XXX implement setjmp for BAREMETAL
-  return __builtin_setjmp(env);
+ // __builtin_setjmp(env);
+ // __builtin_longjmp(env, 1);
+__attribute__((naked)) int sys_setjmp(sys_jmp_buf env) {
+  __asm__ __volatile__ (
+    "movq %%rbx,  0(%%rdi)\n"
+    "movq %%rbp,  8(%%rdi)\n"
+    "movq %%r12, 16(%%rdi)\n"
+    "movq %%r13, 24(%%rdi)\n"
+    "movq %%r14, 32(%%rdi)\n"
+    "movq %%r15, 40(%%rdi)\n"
+    "leaq 8(%%rsp), %%rdx\n"
+    "movq %%rdx, 48(%%rdi)\n"
+    "movq (%%rsp), %%rdx\n"
+    "movq %%rdx, 56(%%rdi)\n"
+    "xorl %%eax, %%eax\n"
+    "ret\n"
+    ::: "memory"
+  );
+}
+
+__attribute__((naked, noreturn)) void sys_longjmp(sys_jmp_buf env, int val) {
+  __asm__ volatile (
+    "movl %%esi, %%eax\n"
+    "testl %%eax, %%eax\n"
+    "jnz 1f\n"
+    "incl %%eax\n"
+    "1:\n"
+    "movq  0(%%rdi), %%rbx\n"
+    "movq  8(%%rdi), %%rbp\n"
+    "movq 16(%%rdi), %%r12\n"
+    "movq 24(%%rdi), %%r13\n"
+    "movq 32(%%rdi), %%r14\n"
+    "movq 40(%%rdi), %%r15\n"
+    "movq 48(%%rdi), %%rsp\n"
+    "jmp *56(%%rdi)\n"
+    ::: "memory"
+  );
+}
 #else
+int sys_setjmp(sys_jmp_buf env) {
   return setjmp(env);
-#endif
 }
 
 void sys_longjmp(sys_jmp_buf env, int val) {
-#if defined(BAREMETAL)
-  // XXX implement longjmp for BAREMETAL
-  __builtin_longjmp(env, 1);
-#else
   longjmp(env, val);
-#endif
 }
+#endif
 
 /*
 // link with -ldbghelp

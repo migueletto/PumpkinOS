@@ -23,6 +23,10 @@ case "$1" in
     then
       cp ../../vfs/app_install/Launcher.prc fs/vfs/app_install
     fi
+    if [ -f ../../vfs/app_install/Preferences.prc ];
+    then
+      cp ../../vfs/app_install/Preferences.prc fs/vfs/app_install
+    fi
     if [ -f ../../vfs/app_install/BOOT.prc ];
     then
       cp ../../vfs/app_install/BOOT.prc fs/vfs/app_install
@@ -35,8 +39,12 @@ case "$1" in
     rm -rf fs
     ;;
 
+  'convert')
+    xxd -i -l 1194864 fat32.bin > diskbin.txt
+    ;;
+
   *)
-    echo "usage: $0 create|mount|init|umount"
+    echo "usage: $0 create|mount|init|umount|convert"
     ;;
 esac
 

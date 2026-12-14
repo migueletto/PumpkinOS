@@ -105,8 +105,11 @@ static thread_arg_t *choose_next_task(void) {
   return found ? &tasks[current] : NULL;
 }
 
+static thread_arg_t *next;
+
 static void schedule(void) {
-  thread_arg_t *next = choose_next_task();
+  //thread_arg_t *next = choose_next_task();
+  next = choose_next_task();
 
   if (!next) return;
 
