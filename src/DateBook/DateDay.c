@@ -5828,8 +5828,8 @@ static Boolean DayViewSaveDescription (void * table, Int16 row, Int16 column)
 	recordNum = appts[apptIndex].recordNum;
 	MemHandleUnlock (ApptsH);
 
-	// XXX da erro quando estah em uma linha vazia e clica em outra linha
-	ErrFatalDisplayIf ( (recordNum == emptySlot), "Error saving appointment");
+	// The row being left can still be marked as an empty slot; that is not an error.
+	if (recordNum == emptySlot) return false;
 
 
 	// If the description has been modified mark the record dirty,  any 
