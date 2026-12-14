@@ -2,8 +2,8 @@
 
 extern int main();
 
-extern char __bss_start;
-extern char __bss_stop;
+extern uint32_t __bss_start;
+extern uint32_t __bss_stop;
 
 static void zero_bss(void);
 
@@ -29,7 +29,7 @@ int _start_c() {
 }
 
 static void zero_bss(void) {
-  for (char *c = &__bss_start; c < &__bss_stop; c++) {
-    *c = 0;
+  for (uint32_t *z = &__bss_start; z < &__bss_stop; z++) {
+    *z = 0;
   }
 }
