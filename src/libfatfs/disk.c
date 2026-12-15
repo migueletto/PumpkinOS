@@ -5,19 +5,17 @@
 
 #define SECTOR_LEN FF_MIN_SS
 
-#define DISK_SIZE 100 * 1024 * 1024
-#define BDISK_SIZE 1206384
+#define DISK_SIZE 16 * 1024 * 1024
 
 static uint8_t disk[DISK_SIZE];
 
-static const uint8_t bdisk[BDISK_SIZE] = {
-#include "diskbin.txt"
-};
+#include "diskbin.h"
 
 static FATFS fatfs;
 
 void disk_init(void) {
-  sys_memcpy(disk, bdisk, BDISK_SIZE);
+  sys_memset(disk, 0, DISK_SIZE);
+  sys_memcpy(disk, fat32_bin, fat32_bin_len);
   f_mount(&fatfs, "", 0);
 }
 

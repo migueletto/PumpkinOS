@@ -29,7 +29,8 @@ case "$1" in
     ;;
 
   'convert')
-    xxd -i -l 1206384 fat32.bin > diskbin.txt
+    size=`hexdump -C fat32.bin | tail -3 | head -1 | awk '{print strtonum("0x" $1)}'`
+    xxd -i -l $size fat32.bin > diskbin.h
     ;;
 
   *)

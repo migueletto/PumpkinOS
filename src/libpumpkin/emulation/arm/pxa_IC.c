@@ -305,10 +305,11 @@ int pxa270icPrvCoprocAccess(struct ArmCpu* cpu, void* userData, int two/* MCR2/M
 struct SocIc* socIcInit(struct ArmCpu *cpu, struct ArmMem *physMem, uint_fast8_t socRev)
 {
 	struct SocIc *ic = (struct SocIc*)sys_malloc(sizeof(*ic));
-	struct ArmCoprocessor cp = {
-		.regXfer = pxa270icPrvCoprocAccess,
-		.userData = ic,
-	};
+	struct ArmCoprocessor cp;
+
+	sys_memset(&cp, 0, sizeof (cp));
+	cp.regXfer = pxa270icPrvCoprocAccess;
+	cp.userData = ic;
 	
 	sys_memset(ic, 0, sizeof (*ic));
 	

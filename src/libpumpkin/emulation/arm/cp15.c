@@ -1,6 +1,7 @@
 //(c) uARM project    https://github.com/uARM-Palm/uARM    uARM@dmitry.gr
 
 #include "cp15.h"
+#include "debug.h"
 
 struct ArmCP15 {
 	struct ArmCpu* cpu;
@@ -341,10 +342,11 @@ success:
 struct ArmCP15* cp15Init(struct ArmCpu* cpu, struct ArmMmu* mmu, struct icache *ic, uint32_t cpuid, uint32_t cacheId, int xscale, int omap)
 {
 	struct ArmCP15 *cp15 = (struct ArmCP15*)sys_malloc(sizeof(*cp15));
-	struct ArmCoprocessor cp = {
-		.regXfer = cp15prvCoprocRegXferFunc,
-		.userData = cp15,
-	};
+	struct ArmCoprocessor cp;
+
+	sys_memset(&cp, 0, sizeof (cp));
+	cp.regXfer = cp15prvCoprocRegXferFunc;
+	cp.userData = cp15;
 	
 	sys_memset(cp15, 0, sizeof (*cp15));
 

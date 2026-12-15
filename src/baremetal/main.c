@@ -10,7 +10,8 @@
 #include "bm.h"
 #include "debug.h"
 
-#define CURSOR 16
+#define CURSORX 11
+#define CURSORY 19
 
 struct texture_t {
   int width, height;
@@ -27,7 +28,7 @@ typedef struct {
   uint8_t last_key_mask[0x60];
   texture_t *saved;
   texture_t *cursor;
-  int first;
+  int is_saved;
 } baremetal_window_t;
 
 static void callback(int pe, void *data);
@@ -36,6 +37,29 @@ extern int libos_app_init(int pe);
 extern int libos_start(int pe);
 
 static window_provider_t window_provider;
+
+// 11x19 cursor defined in A,R,G,B pixels as uint32_t values (alpha 0xFF = opaque, 0x00 = transparent)
+static const uint32_t pixels[209] = {
+  0xFF000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+  0xFF000000, 0xFF000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+  0xFF000000, 0xFFFFFFFF, 0xFF000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+  0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+  0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+  0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+  0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+  0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000, 0x00000000, 0x00000000,
+  0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000, 0x00000000,
+  0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000,
+  0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000,
+  0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+  0xFF000000, 0xFFFFFFFF, 0xFF000000, 0x00000000, 0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000, 0x00000000, 0x00000000,
+  0xFF000000, 0xFF000000, 0x00000000, 0x00000000, 0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000, 0x00000000, 0x00000000,
+  0xFF000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000, 0x00000000,
+  0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000, 0x00000000,
+  0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000,
+  0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xFF000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0x00000000,
+  0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0xFF000000, 0xFF000000, 0x00000000, 0x00000000
+};
 
 int main(void) {
   char *argv[] = {
@@ -46,7 +70,7 @@ int main(void) {
     NULL
   };
 
-  debug_setsyslevel(NULL, 0);
+  debug_setsyslevel(NULL, 1);
   malloc_init();
   disk_init();
 
@@ -66,12 +90,12 @@ static window_t *baremetal_create(int encoding, int *width, int *height, int xfa
       window->fb_width = *(uint16_t *)(0x5088);
       window->fb_height = *(uint16_t *)(0x508A);
       window->key_mask = (uint8_t *)baremetal_system(BAREMETAL_KEYMASK, 0, 0);
-      window->saved = window_provider.create_texture((window_t *)window, CURSOR, CURSOR);
-      window->cursor = window_provider.create_texture((window_t *)window, CURSOR, CURSOR);
-      window->first = 1;
+      window->saved = window_provider.create_texture((window_t *)window, CURSORX, CURSORY);
+      window->cursor = window_provider.create_texture((window_t *)window, CURSORX, CURSORY);
+      window->is_saved = 0;
       uint32_t *p = (uint32_t *)window->cursor->buf;
-      for (int i = 0; i < CURSOR*CURSOR; i++) {
-        p[i] = 0xFFFF0000;
+      for (int i = 0; i < CURSORX*CURSORY; i++) {
+        p[i] = pixels[i];
       }
       window->x = window->width / 2;
       window->y = window->height / 2;
@@ -82,7 +106,7 @@ static window_t *baremetal_create(int encoding, int *width, int *height, int xfa
         sys_free(window);
         window = NULL;
       }
-      // close debug so that printed messages do not clobber the screen
+      /// close debug so that printed messages do not clobber the screen
       debug_close();
     }
   } else {
@@ -164,10 +188,11 @@ static int baremetal_update_texture(window_t *_window, texture_t *texture, uint8
   return 0;
 }
 
-static int baremetal_copy_texture_rect(window_t *_window, texture_t *texture, int tx, int ty, int w, int h, int x, int y, int towin) {
+static int baremetal_copy_texture_rect(window_t *_window, texture_t *texture, int tx, int ty, int w, int h, int x, int y, int towin, int transp) {
   baremetal_window_t *window = (baremetal_window_t *)_window;
   uint8_t *s, *d;
-  int spitch, dpitch, len, i, r = -1;
+  uint32_t *src, *dst;
+  int spitch, dpitch, len, i, j, r = -1;
 
   debug(DEBUG_TRACE, "BARE", "draw_texture_rect t=%p tpos=%d,%d tsize=%d,%d pos=%d,%d", texture, tx, ty, w, h, x, y);
   if (window && texture && w > 0 && h > 0 && tx >= 0 && ty >= 0 && tx+w <= texture->width && ty+h <= texture->height &&
@@ -196,18 +221,29 @@ static int baremetal_copy_texture_rect(window_t *_window, texture_t *texture, in
 
       s = (uint8_t *)&texture->buf[(ty * texture->width + tx) * window->spixel];
       d = (uint8_t *)&window->fb[(y * window->width + x) * window->spixel];
+      src = (uint32_t *)s;
+      dst = (uint32_t *)d;
       spitch = texture->width * window->spixel;
       dpitch = window->width * window->spixel;
       len = w * window->spixel;
       r = 0;
       for (i = 0; i < h; i++) {
         if (towin) {
-          sys_memcpy(d, s, len);
+          if (transp) {
+            // if drawing with transparency, draw only non-transparent pixels
+            for (j = 0; j < w; j++) {
+              if (src[j] & 0xFF000000) dst[j] = src[j];
+            }
+          } else {
+            sys_memcpy(d, s, len);
+          }
         } else {
           sys_memcpy(s, d, len);
         }
         s += spitch;
         d += dpitch;
+        src = (uint32_t *)s;
+        dst = (uint32_t *)d;
       }
     } else {
       debug(DEBUG_ERROR, "BARE", "invalid w/d %d,%d %dx%d %d,%d", tx, ty, w, h, x, y);
@@ -220,7 +256,17 @@ static int baremetal_copy_texture_rect(window_t *_window, texture_t *texture, in
 }
 
 static int baremetal_draw_texture_rect(window_t *_window, texture_t *texture, int tx, int ty, int w, int h, int x, int y) {
-  return baremetal_copy_texture_rect(_window, texture, tx, ty, w, h, x, y, 1);
+  baremetal_window_t *window = (baremetal_window_t *)_window;
+  int r;
+
+  if (window->is_saved) {
+    baremetal_copy_texture_rect(_window, window->saved, 0, 0, CURSORX, CURSORY, window->x, window->y, 1, 0);
+  }
+
+  r = baremetal_copy_texture_rect(_window, texture, tx, ty, w, h, x, y, 1, 0);
+  baremetal_copy_texture_rect(_window, window->saved, 0, 0, CURSORX, CURSORY, window->x, window->y, 0, 0);
+
+  return r;
 }
 
 static int baremetal_draw_texture(window_t *window, texture_t *texture, int x, int y) {
@@ -259,6 +305,25 @@ static void baremetal_status(window_t *_window, int *x, int *y, int *buttons) {
   if (buttons) *buttons = window->buttons;
 }   
     
+static int check_button(baremetal_window_t *window, int code, int button, int *arg1, int *arg2) {
+  int r = 0;
+
+  if (window->key_mask[0x1D]) {
+    if (window->key_mask[code] != window->last_key_mask[code]) {
+      *arg1 = button;
+      *arg2 = 1; // single click
+      if (window->key_mask[code]) {
+        r = WINDOW_BUTTONDOWN;
+      } else {
+        r = WINDOW_BUTTONUP;
+      }
+      window->last_key_mask[code] = window->key_mask[code];
+    }
+  }
+
+  return r;
+}
+
 static int baremetal_event2(window_t *_window, int wait, int *arg1, int *arg2) {
   baremetal_window_t *window = (baremetal_window_t *)_window;
   int incr, x, y, r = 0;
@@ -268,41 +333,44 @@ static int baremetal_event2(window_t *_window, int wait, int *arg1, int *arg2) {
     y = window->y;
     x = window->x;
 
-    if (window->key_mask[0x48]) {
-      if (y > incr) y -= incr;
-    }
-    if (window->key_mask[0x50]) {
-      if (y < window->height - incr) y += incr;
-    }
-    if (window->key_mask[0x4B]) {
-      if (x > incr) x -= incr;
-    }
-    if (window->key_mask[0x4D]) {
-      if (x < window->width - incr) x += incr;
+    // update cursor position using ctrl-up, ctrl-down, ctrl-left and ctrl-right arrow key combinations
+    if (window->key_mask[0x1D]) {
+      if (window->key_mask[0x48]) {
+        if (y > incr) y -= incr;
+      }
+      if (window->key_mask[0x50]) {
+        if (y < window->height - incr) y += incr;
+      }
+      if (window->key_mask[0x4B]) {
+        if (x > incr) x -= incr;
+      }
+      if (window->key_mask[0x4D]) {
+        if (x < window->width - incr) x += incr;
+      }
     }
 
+    // check if cursor position changed
     if (x != window->x || y != window->y) {
-      if (!window->first) {
-        window_provider.draw_texture(_window, window->saved, window->x - CURSOR/2, window->y - CURSOR/2);
+      if (window->is_saved) {
+        // restore area behind old cursor position
+        baremetal_copy_texture_rect(_window, window->saved, 0, 0, CURSORX, CURSORY, window->x, window->y, 1, 0);
       }
-      window->first = 0;
-      baremetal_copy_texture_rect(_window, window->saved, 0, 0, CURSOR, CURSOR, x - CURSOR/2, y - CURSOR/2, 0);
-      window_provider.draw_texture(_window, window->cursor, x - CURSOR/2, y - CURSOR/2);
+      window->is_saved = 1;
+      // save area behind new cursor position
+      baremetal_copy_texture_rect(_window, window->saved, 0, 0, CURSORX, CURSORY, x, y, 0, 0);
+      // draw cursor at new position
+      baremetal_copy_texture_rect(_window, window->cursor, 0, 0, CURSORX, CURSORY, x, y, 1, 1);
       window->x = x;
       window->y = y;
       *arg1 = window->x;
       *arg2 = window->y;
       r = WINDOW_MOTION;
 
-    } else if (window->key_mask[0x02] != window->last_key_mask[0x02]) {
-      *arg1 = 1;
-      *arg2 = 1;
-      if (window->key_mask[0x02]) {
-        r = WINDOW_BUTTONDOWN;
-      } else {
-        r = WINDOW_BUTTONUP;
-      }
-      window->last_key_mask[0x02] = window->key_mask[0x02];
+    } else {
+      // check if left button was clicked/released (simulated with ctrl-a)
+      r = check_button(window, 0x1E, 1, arg1, arg2);
+      // check if right button was clicked/released (simulated with ctrl-s)
+      if (r == 0) r = check_button(window, 0x1F, 2, arg1, arg2);
     }
   }
 

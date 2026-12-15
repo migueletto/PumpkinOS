@@ -4,8 +4,8 @@
 
 #include "custom_malloc.h"
 
-#define HEAP_SIZE 256 * 1024 * 1024
-//#define HEAP_SIZE 1024 * 1024
+#define HEAP_SIZE 128 * 1024 * 1024
+
 static uint8_t heap_buffer[HEAP_SIZE];
 static HEAP_INFO_t heap;
 
