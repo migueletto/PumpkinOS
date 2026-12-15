@@ -10,4 +10,4 @@ $(PROGRAM): $(OBJS) $(BIN)/libpumpkin.a $(BIN)/libpit.a $(BIN)/libos.a $(BIN)/li
 	ld -T c.ld -Map=output.map -o $(PROGRAM) $(OBJS) --start-group $(BIN)/libpumpkin.a $(BIN)/libpit.a $(BIN)/libos.a $(BIN)/libfatfs.a --end-group
 
 clean:
-	@rm -f $(PROGRAM) $(OBJS)
+	@rm -f $(PROGRAM) $(OBJS) output.map
