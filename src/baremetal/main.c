@@ -62,6 +62,7 @@ static const uint32_t pixels[209] = {
 };
 
 int main(void) {
+  int r;
   char *argv[] = {
     "pit",
     "-s",
@@ -74,7 +75,10 @@ int main(void) {
   malloc_init();
   disk_init();
 
-  return pit_main(4, argv, callback, NULL);
+  r = pit_main(4, argv, callback, NULL);
+  baremetal_output("\x1", 1); // clear screen
+
+  return r;
 }
 
 static window_t *baremetal_create(int encoding, int *width, int *height, int xfactor, int yfactor, int rotate, int fullscreen, int software, char *driver, void *data) {
