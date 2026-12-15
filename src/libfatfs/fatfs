@@ -19,18 +19,7 @@ case "$1" in
     mkdir -p fs/vfs/app_card/PALM/Programs
     mkdir -p fs/vfs/app_install
     mkdir -p fs/vfs/app_storage
-    if [ -f ../../vfs/app_install/Launcher.prc ];
-    then
-      cp ../../vfs/app_install/Launcher.prc fs/vfs/app_install
-    fi
-    if [ -f ../../vfs/app_install/Preferences.prc ];
-    then
-      cp ../../vfs/app_install/Preferences.prc fs/vfs/app_install
-    fi
-    if [ -f ../../vfs/app_install/BOOT.prc ];
-    then
-      cp ../../vfs/app_install/BOOT.prc fs/vfs/app_install
-    fi
+    cp ../../vfs/app_install/*.prc fs/vfs/app_install
     ;;
 
   'umount')
@@ -40,7 +29,7 @@ case "$1" in
     ;;
 
   'convert')
-    xxd -i -l 1194864 fat32.bin > diskbin.txt
+    xxd -i -l 1206384 fat32.bin > diskbin.txt
     ;;
 
   *)

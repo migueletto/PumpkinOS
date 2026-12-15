@@ -11,6 +11,9 @@
 #include "mutex.h"
 #include "timeutc.h"
 #include "debug.h"
+#if defined(BAREMETAL)
+#include "bm.h"
+#endif
 
 #define MAX_BUF 1024
 #define MAX_SYS 32
@@ -31,12 +34,6 @@ static int show_scope = 0;
 static int indent = 0;
 static int raw = 0;
 static int inited = 0;
-
-#if defined(BAREMETAL)
-static void baremetal_output(const char *str, uint64_t nbr) {
-  __asm__ __volatile__ ("call *0x00100018" : : "S"(str), "c"(nbr));
-}
-#endif
 
 int debug_init(char *filename) {
 #ifndef MUTE_DEBUG

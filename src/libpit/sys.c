@@ -70,6 +70,10 @@
 #include "ptr.h"
 #include "debug.h"
 
+#if defined(BAREMETAL)
+#include "bm.h"
+#endif
+
 #if defined(RPI)
 #include "bcm2835.h"
 #endif
@@ -437,17 +441,6 @@ static int fd_write(fd_t *f, uint8_t *buf, int n) {
   }
 
   return r;
-}
-#endif
-
-#if defined(BAREMETAL)
-#define BAREMETAL_TIMECOUNTER 0x00
-#define BAREMETAL_DELAY       0x72
-
-static uint64_t baremetal_system(uint64_t function, uint64_t var1, uint64_t var2) {
-  uint64_t tlong;
-  __asm__ __volatile__ ("call *0x00100040" : "=a"(tlong) : "c"(function), "a"(var1), "d"(var2));
-  return tlong;
 }
 #endif
 

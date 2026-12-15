@@ -7,6 +7,7 @@
 #include "malloc.h"
 #include "vfs.h"
 #include "vfslocal.h"
+#include "bm.h"
 #include "debug.h"
 
 typedef struct {
@@ -15,6 +16,8 @@ typedef struct {
   uint32_t buttons;
   uint8_t *fb;
   uint16_t fb_width, fb_height;
+  uint8_t *key_mask;
+  uint8_t last_key_mask[0x60];
 } baremetal_window_t;
 
 struct texture_t {
@@ -57,6 +60,7 @@ static window_t *baremetal_create(int encoding, int *width, int *height, int xfa
       window->fb = (uint8_t *)(*(uint64_t *)(0x5080));
       window->fb_width = *(uint16_t *)(0x5088);
       window->fb_height = *(uint16_t *)(0x508A);
+      window->key_mask = (uint8_t *)baremetal_system(BAREMETAL_KEYMASK, 0, 0);
       debug(DEBUG_ERROR, "BARE", "framebuffer %dx%d", window->fb_width, window->fb_height);
       debug(DEBUG_ERROR, "BARE", "window %dx%d", window->width, window->height);
       if (window->width != window->fb_width || window->height != window->fb_height) {
@@ -64,6 +68,7 @@ static window_t *baremetal_create(int encoding, int *width, int *height, int xfa
         sys_free(window);
         window = NULL;
       }
+      // close debug so that printed messages do not clobber the screen
       debug_close();
     }
   } else {
@@ -234,6 +239,12 @@ static int baremetal_event2(window_t *_window, int wait, int *arg1, int *arg2) {
   int r = 0;
 
   if (window) {
+    if (window->key_mask[30] != window->last_key_mask[30]) {
+      window->last_key_mask[30] = window->key_mask[30];
+      *arg1 = WINDOW_KEY_HOME;
+      *arg2 = 0;
+      r = window->key_mask[30] ? WINDOW_KEYDOWN : WINDOW_KEYUP;
+    }
   }
 
   return r;

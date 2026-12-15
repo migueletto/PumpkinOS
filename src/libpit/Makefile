@@ -36,6 +36,10 @@ ifdef BUILTIN_FMODL
 SOURCE+=fmodl.c
 endif
 
+ifdef BAREMETAL
+SOURCE+=bm.c
+endif
+
 ifndef NO_MATH
 LM=-lm
 endif
