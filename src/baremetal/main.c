@@ -76,9 +76,20 @@ int main(void) {
   disk_init();
 
   r = pit_main(4, argv, callback, NULL);
-  baremetal_output("\x1", 1); // clear screen
+  baremetal_output("\x1", 1); // clear Baremetal's console screen
 
   return r;
+}
+
+static void cls(baremetal_window_t *window, uint32_t color) {
+  uint32_t i, n, *p;
+
+  p = (uint32_t *)window->fb;
+  n = window->fb_width * window->fb_height;
+
+  for (i = 0; i < n; i++) {
+    p[i] = color;
+  }
 }
 
 static window_t *baremetal_create(int encoding, int *width, int *height, int xfactor, int yfactor, int rotate, int fullscreen, int software, char *driver, void *data) {
@@ -93,6 +104,8 @@ static window_t *baremetal_create(int encoding, int *width, int *height, int xfa
       window->fb = (uint8_t *)(*(uint64_t *)(0x5080));
       window->fb_width = *(uint16_t *)(0x5088);
       window->fb_height = *(uint16_t *)(0x508A);
+      if (window->width > window->fb_width) window->width = window->fb_width;
+      if (window->height > window->fb_height) window->height = window->fb_height;
       window->key_mask = (uint8_t *)baremetal_system(BAREMETAL_KEYMASK, 0, 0);
       window->saved = window_provider.create_texture((window_t *)window, CURSORX, CURSORY);
       window->cursor = window_provider.create_texture((window_t *)window, CURSORX, CURSORY);
@@ -105,8 +118,14 @@ static window_t *baremetal_create(int encoding, int *width, int *height, int xfa
       window->y = window->height / 2;
       debug(DEBUG_ERROR, "BARE", "framebuffer %dx%d", window->fb_width, window->fb_height);
       debug(DEBUG_ERROR, "BARE", "window %dx%d", window->width, window->height);
+
       // close debug so that printed messages do not clobber the screen
       debug_close();
+
+      if (window->width < window->fb_width || window->height < window->fb_height) {
+        // if the window is smaller than the screen, clear the screen with black
+        cls(window, 0xFF000000);
+      }
     }
   } else {
     debug(DEBUG_ERROR, "BARE", "invalid window encoding %d", encoding);
@@ -190,7 +209,7 @@ static int baremetal_update_texture(window_t *_window, texture_t *texture, uint8
 static int baremetal_copy_texture_rect(window_t *_window, texture_t *texture, int tx, int ty, int w, int h, int x, int y, int towin, int transp) {
   baremetal_window_t *window = (baremetal_window_t *)_window;
   uint8_t *s, *d;
-  uint32_t *src, *dst;
+  uint32_t *src, *dst, dx, dy;
   int spitch, dpitch, len, i, j, r = -1;
 
   debug(DEBUG_TRACE, "BARE", "draw_texture_rect t=%p tpos=%d,%d tsize=%d,%d pos=%d,%d", texture, tx, ty, w, h, x, y);
@@ -218,8 +237,10 @@ static int baremetal_copy_texture_rect(window_t *_window, texture_t *texture, in
         h = window->height - y;
       }
 
+      dx = (window->fb_width - window->width) / 2;
+      dy = (window->fb_height - window->height) / 2;
       s = (uint8_t *)&texture->buf[(ty * texture->width + tx) * window->spixel];
-      d = (uint8_t *)&window->fb[(y * window->fb_width + x) * window->spixel];
+      d = (uint8_t *)&window->fb[((dy + y) * window->fb_width + dx + x) * window->spixel];
       src = (uint32_t *)s;
       dst = (uint32_t *)d;
       spitch = texture->width * window->spixel;
