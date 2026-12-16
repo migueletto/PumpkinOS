@@ -218,7 +218,7 @@ BUILTIN_PRINTF=1
 BUILTIN_FMODL=1
 BUILTIN_LAUNCHER=1
 BUILTIN_PREFS=1
-OPTFLAGS+=-m64 -nostdlib -nostartfiles -nodefaultlibs -falign-functions=16 -fomit-frame-pointer -mno-red-zone -fno-builtin -fno-pie -mcmodel=large -DBAREMETAL
+OPTFLAGS+=-m64 -nostdlib -nostartfiles -nodefaultlibs -falign-functions=16 -fomit-frame-pointer -mno-red-zone -fno-builtin -fno-pie -mcmodel=large -fno-tree-vectorize -DBAREMETAL
 # -fno-tree-vectorize: avoid using xmm registers
 # -fsanitize=alignment -fsanitize-undefined-trap-on-error: help debuging memory alignment faults
 #OPTFLAGS+=-DMUTE_DEBUG
