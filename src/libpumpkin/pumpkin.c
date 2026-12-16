@@ -61,7 +61,7 @@
 #define MAIN_HEAP_SIZE (64*1024*1024)
 #define HEAP_SIZE (8*1024*1024)
 #define SMALL_HEAP_SIZE (128*1024)
-#if defined(FILC)
+#if defined(FILC) || defined(BAREMETAL)
 #define HEAP_ALIGN 8
 #else
 #define HEAP_ALIGN 4
@@ -2506,18 +2506,6 @@ static int pumpkin_launch_action(void *arg) {
       if (data->creator == 'lnch') {
         extern UInt32 LauncherPilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags);
         data->request.pilot_main = LauncherPilotMain;
-      }
-#endif
-#if defined(BUILTIN_PREFS)
-      if (data->creator == 'Pref') {
-        extern UInt32 PreferencesPilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags);
-        data->request.pilot_main = PreferencesPilotMain;
-      }
-#endif
-#if defined(BUILTIN_COMMAND)
-      if (data->creator == 'CmdP') {
-        extern UInt32 CommandPilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags);
-        data->request.pilot_main = CommandPilotMain;
       }
 #endif
       pumpkin_launch_sub(&data->request, data->request.opendb);

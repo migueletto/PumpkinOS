@@ -176,7 +176,7 @@ $(error Unknown OS $(OSNAME))
 endif
 
 ifeq ($(TYPE),release)
-OPTIMIZATION=-O2
+OPTIMIZATION=-O2 -g
 HEAP_DEBUG=-DHEAP_DEBUG
 MUTE_DEBUG=-DMUTE_DEBUG
 MUTE_MONITOR=-DMUTE_MONITOR
@@ -219,6 +219,8 @@ BUILTIN_FMODL=1
 BUILTIN_LAUNCHER=1
 BUILTIN_PREFS=1
 OPTFLAGS+=-m64 -nostdlib -nostartfiles -nodefaultlibs -falign-functions=16 -fomit-frame-pointer -mno-red-zone -fno-builtin -fno-pie -mcmodel=large -DBAREMETAL
+# -fno-tree-vectorize: avoid using xmm registers
+# -fsanitize=alignment -fsanitize-undefined-trap-on-error: help debuging memory alignment faults
 #OPTFLAGS+=-DMUTE_DEBUG
 endif
 

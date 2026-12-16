@@ -105,12 +105,7 @@ static window_t *baremetal_create(int encoding, int *width, int *height, int xfa
       window->y = window->height / 2;
       debug(DEBUG_ERROR, "BARE", "framebuffer %dx%d", window->fb_width, window->fb_height);
       debug(DEBUG_ERROR, "BARE", "window %dx%d", window->width, window->height);
-      if (window->width != window->fb_width || window->height != window->fb_height) {
-        debug(DEBUG_ERROR, "BARE", "invalid window dimension %dx%d", window->width, window->height);
-        sys_free(window);
-        window = NULL;
-      }
-      /// close debug so that printed messages do not clobber the screen
+      // close debug so that printed messages do not clobber the screen
       debug_close();
     }
   } else {
@@ -224,11 +219,11 @@ static int baremetal_copy_texture_rect(window_t *_window, texture_t *texture, in
       }
 
       s = (uint8_t *)&texture->buf[(ty * texture->width + tx) * window->spixel];
-      d = (uint8_t *)&window->fb[(y * window->width + x) * window->spixel];
+      d = (uint8_t *)&window->fb[(y * window->fb_width + x) * window->spixel];
       src = (uint32_t *)s;
       dst = (uint32_t *)d;
       spitch = texture->width * window->spixel;
-      dpitch = window->width * window->spixel;
+      dpitch = window->fb_width * window->spixel;
       len = w * window->spixel;
       r = 0;
       for (i = 0; i < h; i++) {
@@ -264,11 +259,17 @@ static int baremetal_draw_texture_rect(window_t *_window, texture_t *texture, in
   int r;
 
   if (window->is_saved) {
+    // restore area behind cursor position
     baremetal_copy_texture_rect(_window, window->saved, 0, 0, CURSORX, CURSORY, window->x, window->y, 1, 0);
   }
 
+  // draw the texture
   r = baremetal_copy_texture_rect(_window, texture, tx, ty, w, h, x, y, 1, 0);
+  // save area behind cursor position
   baremetal_copy_texture_rect(_window, window->saved, 0, 0, CURSORX, CURSORY, window->x, window->y, 0, 0);
+  // draw cursor
+  baremetal_copy_texture_rect(_window, window->cursor, 0, 0, CURSORX, CURSORY, window->x, window->y, 1, 1);
+  window->is_saved = 1;
 
   return r;
 }

@@ -455,6 +455,12 @@ static void launcherScanApps(launcher_data_t *data) {
         data->item[i].creator = creator;
         data->item[i].rsrc = true;
         data->item[i].localeIndex = 0xffff;
+#if defined(BUILTIN_PREFS)
+        if (creator == 'Pref') {
+          extern UInt32 PreferencesPilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags);
+          data->item[i].pilot_main = PreferencesPilotMain;
+        }
+#endif
 
         if ((dbRef = DmOpenDatabase(cardNo, data->item[i].dbID, dmModeReadOnly)) != NULL) {
           if ((nameRes = DmGet1Resource(ainRsc, 1000)) != NULL) {

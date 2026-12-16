@@ -74,6 +74,8 @@ int script_object_get(int pe, script_ref_t obj, script_arg_t *key, script_arg_t 
     OBJ_INTEGER("height",  768);
     OBJ_INTEGER("hdepth",  32);
     OBJ_INTEGER("depth",   16);
+    //OBJ_INTEGER("mode",    1);
+    //OBJ_BOOLEAN("dia",     1);
   }
 
   return -1;

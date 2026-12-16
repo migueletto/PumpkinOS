@@ -13,7 +13,7 @@ void malloc_init(void) {
   sys_memset(&heap, 0, sizeof(HEAP_INFO_t));
   heap.pHeap = heap_buffer;
   heap.heapSize = HEAP_SIZE;
-  heap.align = 4;
+  heap.align = 8;
   CustomMallocInit(&heap);
 }
 
