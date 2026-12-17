@@ -67,6 +67,14 @@ int script_get_object(int pe, int index, script_ref_t *ref) {
       return 0; \
     }
 
+#define OBJ_STRING(k,v) \
+    if (!sys_strcmp(key->value.s, k)) { \
+      value->type = SCRIPT_ARG_LSTRING; \
+      value->value.l.s = v; \
+      value->value.l.n = sys_strlen(v); \
+      return 0; \
+    }
+
 int script_object_get(int pe, script_ref_t obj, script_arg_t *key, script_arg_t *value) {
   if (key->type == SCRIPT_ARG_STRING) {
     OBJ_INTEGER("density", 144);
@@ -74,8 +82,8 @@ int script_object_get(int pe, script_ref_t obj, script_arg_t *key, script_arg_t 
     OBJ_INTEGER("height",  768);
     OBJ_INTEGER("hdepth",  32);
     OBJ_INTEGER("depth",   16);
-    //OBJ_INTEGER("mode",    1);
-    //OBJ_BOOLEAN("dia",     1);
+    OBJ_INTEGER("mode",    1);
+    OBJ_BOOLEAN("dia",     1);
   }
 
   return -1;
