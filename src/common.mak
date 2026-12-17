@@ -165,11 +165,24 @@ FC=gfortran
 else ifeq ($(OSNAME),baremetal)
 SYS_OS=4
 SOEXT=.a
-LUAPLAT=linux
 OS=baremetal
-OSDEFS=$(MBITS) -DSOEXT=\"$(SOEXT)\"
+MBITS=-m64
+OSDEFS=$(MBITS) -DSOEXT=\"$(SOEXT)\" -nostdlib -nostartfiles -nodefaultlibs -falign-functions=16 -fomit-frame-pointer -mno-red-zone -fno-builtin -fno-pie -mcmodel=large -fno-tree-vectorize -DBAREMETAL
+# -fno-tree-vectorize: avoid using xmm registers
+# -fsanitize=alignment -fsanitize-undefined-trap-on-error: help debuging memory alignment faults
 CC=gcc
+SLIM=1
 BAREMETAL=1
+
+else ifeq ($(OSNAME),wasm)
+SYS_OS=5
+SOEXT=.a
+OS=wasm
+OSDEFS=-DSOEXT=\"$(SOEXT)\" -DWASM
+CC=emcc
+SLIM=1
+WASM=1
+CSTD=-std=gnu99
 
 else
 $(error Unknown OS $(OSNAME))
@@ -201,9 +214,7 @@ ifneq ($(APPID),)
 FAPPID=-DAPPID=\'$(APPID)\'
 endif
 
-OPTFLAGS=
-
-ifdef BAREMETAL
+ifdef SLIM
 NO_MATH=1
 NO_DLIB=1
 NO_PTHREAD=1
@@ -218,11 +229,9 @@ BUILTIN_PRINTF=1
 BUILTIN_FMODL=1
 BUILTIN_LAUNCHER=1
 BUILTIN_PREFS=1
-OPTFLAGS+=-m64 -nostdlib -nostartfiles -nodefaultlibs -falign-functions=16 -fomit-frame-pointer -mno-red-zone -fno-builtin -fno-pie -mcmodel=large -fno-tree-vectorize -DBAREMETAL
-# -fno-tree-vectorize: avoid using xmm registers
-# -fsanitize=alignment -fsanitize-undefined-trap-on-error: help debuging memory alignment faults
-#OPTFLAGS+=-DMUTE_DEBUG
 endif
+
+OPTFLAGS=
 
 ifdef BATTERY
 OPTFLAGS+=-DBATTERY
@@ -290,10 +299,14 @@ COLOR_RED=\033[0;1;31m
 COLOR_END=\033[0m
 endif
 
-ifneq ($(HOSTCC),)
+ifdef HOSTCC
 %.o: %.c
 	@echo Compiling $<
-	@$(HOSTCC) $(HOSTCFLAGS) -c -o $@ $<
+	@$(HOSTCC) $(CFLAGS) -c -o $@ $<
+else ifdef WASM
+%.wasm: %.c
+	@echo Compiling $<
+	@$(CC) $(CFLAGS) -c -o $@ $<
 else
 %.o: %.c
 	@echo Compiling $<

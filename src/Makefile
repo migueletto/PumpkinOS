@@ -52,6 +52,10 @@ else ifeq ($(OSNAME),baremetal)
 
 EXTRA_MODULES=libfatfs baremetal
 
+else ifeq ($(OSNAME),wasm)
+
+EXTRA_MODULES=libfatfs wasm
+
 endif
 
 MODULES=$(BASE_MODULES) $(EXTRA_MODULES)

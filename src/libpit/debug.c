@@ -23,7 +23,7 @@ typedef struct {
   int level;
 } debug_sys_t;
 
-#if !defined(BAREMETAL)
+#if !defined(BAREMETAL) && !defined(WASM)
 static FILE *fd = NULL;
 static mutex_t *mutex;
 #endif
@@ -37,7 +37,7 @@ static int inited = 0;
 
 int debug_init(char *filename) {
 #ifndef MUTE_DEBUG
-#if !defined(BAREMETAL)
+#if !defined(BAREMETAL) && !defined(WASM)
   mutex = mutex_create("debug");
   if (filename) {
     if (!sys_strcmp(filename, "stdout")) fd = stdout;
@@ -56,7 +56,7 @@ int debug_init(char *filename) {
 int debug_close(void) {
 #ifndef MUTE_DEBUG
   inited = 0;
-#if !defined(BAREMETAL)
+#if !defined(BAREMETAL) && !defined(WASM)
   if (fd && fd != stderr && fd != stdout) {
     fclose(fd);
     fd = NULL;
@@ -251,6 +251,8 @@ void debugva_full(const char *file, const char *func, int line, int _level, cons
     __android_log_buf_write(LOG_ID_MAIN, _level, "pit", tmp);
 #elif defined(BAREMETAL)
     baremetal_output(tmp, s - tmp);
+#elif defined(WASM)
+    fwrite(tmp, 1, s - tmp, stdout);
 #else
     mutex_lock_only(mutex);
     fwrite((uint8_t *)tmp, 1, s - tmp, fd);

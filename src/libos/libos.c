@@ -144,7 +144,7 @@ static int libos_action(void *arg) {
   if (data->wp) {
     encoding = data->hdepth == 16 ? ENC_RGB565 : ENC_RGBA;
     height = data->dia ? ((data->height - BUTTONS_HEIGHT) * 2) / 3 : data->height;
-    debug(DEBUG_INFO, PUMPKINOS, "creating %dx%d window, encoding %d", data->width, data->height, encoding);
+    debug(DEBUG_INFO, PUMPKINOS, "creating %dx%d window, encoding %d, dia %d", data->width, data->height, encoding, data->dia);
 
     if ((data->w = data->wp->create(encoding, &data->width, &data->height, data->xfactor, data->yfactor, data->rotate,
           data->fullscreen, data->software, data->driver, data->wp->data)) == NULL) {

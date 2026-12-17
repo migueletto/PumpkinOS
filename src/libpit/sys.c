@@ -64,6 +64,10 @@
 #endif
 #endif
 
+#if defined(WASM)
+#include <emscripten.h>
+#endif
+
 #include "sys.h"
 #include "thread.h"
 #include "endianness.h"
@@ -446,12 +450,9 @@ static int fd_write(fd_t *f, uint8_t *buf, int n) {
 
 void sys_usleep(uint32_t us) {
 #if defined(BAREMETAL)
-#if defined(RPI)
-  bcm2835_delayMicroseconds(us);
-#else
-  // XXX implement usleep for BAREMETAL
   baremetal_system(BAREMETAL_DELAY, us, 0);
-#endif
+#elif defined(WASM)
+  usleep(us);
 #else
   usleep(us);
 #endif
@@ -459,6 +460,8 @@ void sys_usleep(uint32_t us) {
 
 char *sys_getenv(char *name) {
 #if defined(BAREMETAL)
+  return NULL;
+#elif defined(WASM)
   return NULL;
 #else
   return getenv(name);
@@ -544,7 +547,9 @@ int sys_language(char *language, int len) {
 }
 
 uint32_t sys_get_pid(void) {
-#if BAREMETAL
+#if defined(BAREMETAL)
+  return 0;
+#elif defined(WASM)
   return 0;
 #else
   return getpid();
@@ -553,6 +558,8 @@ uint32_t sys_get_pid(void) {
 
 uint32_t sys_get_tid(void) {
 #if defined(BAREMETAL)
+  return 0;
+#elif defined(WASM)
   return 0;
 #elif defined(WINDOWS)
   return GetCurrentThreadId();
@@ -576,6 +583,8 @@ int sys_errno(void) {
   return err;
 #elif defined(BAREMETAL)
   return 0;
+#elif defined(WASM)
+  return 0;
 #else
   return errno;
 #endif
@@ -583,6 +592,8 @@ int sys_errno(void) {
 
 void sys_strerror(int err, char *msg, int len) {
 #if defined(BAREMETAL)
+  msg[0] = 0;
+#elif defined(WASM)
   msg[0] = 0;
 #elif defined(WINDOWS)
   int i;
@@ -894,6 +905,8 @@ int sys_create(const char *pathname, int flags, uint32_t mode) {
 int sys_select(int fd, uint32_t us) {
 #if defined(BAREMETAL)
   return -1;
+#elif defined(WASM)
+  return -1;
 #elif defined(WINDOWS)
   fd_t *f;
   DWORD available;
@@ -969,6 +982,8 @@ int sys_fdisset(int n, sys_fdset_t *fds) {
 
 int sys_select_fds(int nfds, sys_fdset_t *readfds, sys_fdset_t *writefds, sys_fdset_t *exceptfds, sys_timeval_t *timeout) {
 #if defined(BAREMETAL)
+  return -1;
+#elif defined(WASM)
   return -1;
 #else
   fd_set rfds, wfds, efds;
@@ -1550,6 +1565,8 @@ int sys_statfs(const char *pathname, sys_statfs_t *st) {
   }
 #elif defined(BAREMETAL)
   r = -1;
+#elif defined(WASM)
+  r = -1;
 #elif defined(LINUX)
   struct statfs sb;
 
@@ -1694,6 +1711,8 @@ int sys_mkdir(const char *pathname) {
 int sys_serial_open(char *device, char *word, int baud) {
 #if defined(BAREMETAL)
   return -1;
+#elif defined(WASM)
+  return -1;
 #elif defined(WINDOWS)
   HANDLE handle, eventr, eventw;
   COMMTIMEOUTS timeouts;
@@ -1824,7 +1843,7 @@ int sys_serial_open(char *device, char *word, int baud) {
 }
 
 int sys_serial_baud(int serial, int baud) {
-#if defined(WINDOWS) || defined(BAREMETAL)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
   debug(DEBUG_ERROR, "SYS", "sys_serial_baud not implemented");
   return -1;
 #else
@@ -1896,7 +1915,7 @@ int sys_serial_baud(int serial, int baud) {
 }
 
 int sys_serial_word(int serial, char *word) {
-#if defined(WINDOWS) || defined(BAREMETAL)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
   debug(DEBUG_ERROR, "SYS", "sys_serial_word not implemented");
   return -1;
 #else
@@ -1960,7 +1979,7 @@ int sys_serial_word(int serial, char *word) {
 }
 
 void *sys_tty_raw(int fd) {
-#if defined(WINDOWS) || defined(BAREMETAL)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
   return NULL;
 #else
   struct termios term;
@@ -1981,7 +2000,7 @@ void *sys_tty_raw(int fd) {
 }
 
 int sys_tty_restore(int fd, void *p) {
-#if defined(WINDOWS) || defined(BAREMETAL)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
   return 0;
 #else
   int r = -1;
@@ -1996,7 +2015,7 @@ int sys_tty_restore(int fd, void *p) {
 }
 
 int sys_termsize(int fd, int *cols, int *rows) {
-#if defined(WINDOWS) || defined(BAREMETAL)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
   return -1;
 #else
   struct winsize ws;
@@ -2025,7 +2044,7 @@ void sys_srand(unsigned int seed) {
 #endif
 
 int sys_isatty(int fd) {
-#if defined(WINDOWS) || defined(BAREMETAL)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
   return 0;
 #else
   return isatty(fd);
@@ -2033,7 +2052,7 @@ int sys_isatty(int fd) {
 }
 
 int sys_daemonize(void) {
-#if defined(WINDOWS) || defined(BAREMETAL)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
   return -1;
 #else
   pid_t pid;
@@ -2098,20 +2117,16 @@ int sys_daemonize(void) {
 }
 
 static int my_clock_gettime(clockid_t clockid, struct timespec *tp) {
-#if (BAREMETAL)
-#if defined(RPI)
-  uint64_t t = bcm2835_st_read();
-  tp->tv_sec = t / 1000000;
-  t = t % 1000000;;
-  tp->tv_nsec = t * 1000;
-  return 0;
-#else
-  // XXX implement clock_gettime for BAREMETAL
+#if defined(BAREMETAL)
   uint64_t t = baremetal_system(BAREMETAL_TIMECOUNTER, 0, 0);
   tp->tv_sec = t / 1000000000;
   tp->tv_nsec = t % 1000000000;
   return 0;
-#endif // RPI
+#elif defined(WASM)
+  uint64_t t = (uint64_t)(emscripten_get_now() * 1000000.0);
+  tp->tv_sec = t / 1000000000;
+  tp->tv_nsec = t % 1000000000;
+  return 0;
 #else
   return clock_gettime(clockid, tp);
 #endif
@@ -2128,7 +2143,7 @@ uint64_t sys_time(void) {
 #endif
 }
 
-#ifndef WINDOWS
+#if !defined(WINDOWS) && !defined(WASM)
 #if _POSIX_TIMERS > 0
 static int64_t gettime(int type) {
   struct timespec tp;
@@ -2155,6 +2170,8 @@ int64_t sys_get_clock(void) {
   ticks.QuadPart *= 1000000;
   ticks.QuadPart /= ticks_per_second.QuadPart;
   ts = ticks.QuadPart;
+#elif defined(WASM)
+  ts = (int64_t)(emscripten_get_now() * 1000.0);
 #elif defined(HAIKU)
   ts = gettime(CLOCK_MONOTONIC);
 #else
@@ -2172,7 +2189,7 @@ int sys_get_clock_ts(sys_timespec_t *ts) {
   struct timespec t;
   int r;
 
-#if WINDOWS
+#if defined(WINDOWS) || defined(WASM)
   r = my_clock_gettime(CLOCK_REALTIME, &t);
 #else
 #if _POSIX_TIMERS > 0
@@ -2272,7 +2289,7 @@ void sys_unblock_signals(void) {
 }
 
 void sys_install_handler(int signum, void (*handler)(int)) {
-#if !defined(BAREMETAL)
+#if !defined(BAREMETAL) && !defined(WASM)
 #if defined(WINDOWS)
   signal(signum, handler);
 #else
@@ -2285,7 +2302,7 @@ void sys_install_handler(int signum, void (*handler)(int)) {
 }
 
 void sys_wait(int *status) {
-#if !defined(WINDOWS) && !defined(BAREMETAL)
+#if !defined(WINDOWS) && !defined(BAREMETAL) && !defined(WASM)
   wait(status);
 #endif
 }
@@ -2406,7 +2423,7 @@ int sys_lib_close(void *lib) {
 }
 
 void sys_exit(int r) {
-#if !defined(BAREMETAL)
+#if !defined(BAREMETAL) && !defined(WASM)
   exit(r);
 #endif
 }
@@ -3366,7 +3383,7 @@ int sys_socket_shutdown(int sock, int dir) {
 }
 
 int sys_fork_exec(char *filename, char *argv[], int fd) {
-#if defined(WINDOWS) || defined(BAREMETAL)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
   return -1;
 #else
   char *envp[] = { NULL };
@@ -3492,7 +3509,7 @@ int sys_sscanf(const char *str, const char *format, ...) {
 }
 
 sys_size_t sys_getpagesize(void) {
-#if defined(WINDOWS) || defined(BAREMETAL)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
   return 4096; // XXX
 #else
   return sysconf(_SC_PAGE_SIZE);

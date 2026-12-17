@@ -2790,7 +2790,7 @@ static Boolean MainFormHandleEvent(EventPtr event) {
       UpdateStatus(frm, data, true);
 
       if (!data->armPluginWarning) {
-#if !defined(BAREMETAL)
+#if !defined(BAREMETAL) && !defined(WASM)
         if (pumpkin_get_plugin(armPluginType, sysAnyPluginId) == NULL) {
           FrmAlert(ArmEmulatorAlert);
         }
@@ -3277,7 +3277,7 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
       break;
     // 5 used to be Emscripten
     case 6:
-      debug(DEBUG_INFO, PUMPKINOS, "Host OS is Kernel");
+      debug(DEBUG_INFO, PUMPKINOS, "Host OS is wasm");
       break;
     case 7:
       debug(DEBUG_INFO, PUMPKINOS, "Host OS is Haiku");

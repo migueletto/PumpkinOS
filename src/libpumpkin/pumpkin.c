@@ -61,7 +61,7 @@
 #define MAIN_HEAP_SIZE (64*1024*1024)
 #define HEAP_SIZE (8*1024*1024)
 #define SMALL_HEAP_SIZE (128*1024)
-#if defined(FILC) || defined(BAREMETAL)
+#if defined(FILC) || defined(BAREMETAL) || defined (WASM)
 #define HEAP_ALIGN 8
 #else
 #define HEAP_ALIGN 4

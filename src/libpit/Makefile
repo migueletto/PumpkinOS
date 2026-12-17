@@ -15,7 +15,11 @@ SOURCE+=httpc.c httpd.c template.c
 endif
 
 ifdef NO_PTHREAD
+ifdef BAREMETAL
 SOURCE+=threadsc.c mutexsc.c
+else ifdef WASM
+SOURCE+=threadnull.c mutexnull.c
+endif
 else
 SOURCE+=threadudp.c mutex.c
 endif
@@ -44,7 +48,11 @@ ifndef NO_MATH
 LM=-lm
 endif
 
+ifdef WASM
+OBJS=$(SOURCE:%.c=%.wasm)
+else
 OBJS=$(SOURCE:%.c=%.o)
+endif
 
 ifdef NO_DLIB
 
@@ -52,7 +60,7 @@ PROGRAM=$(BIN)/libpit.a
 all: $(PROGRAM)
 $(PROGRAM): $(OBJS)
 	@echo Creating libpit.a
-	@$(AR) -cr $(PROGRAM) $(OBJS)
+	$(AR) -cr $(PROGRAM) $(OBJS)
 
 else
 
