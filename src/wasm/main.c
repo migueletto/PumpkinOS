@@ -17,11 +17,11 @@ struct texture_t {
 };
 
 typedef struct {
-  int encoding, width, height, spixel, last_key;
+  int width, height, spixel;
   uint16_t x, y;
   uint32_t buttons;
-  uint16_t *fb16;
-  uint32_t *fb32;
+  uint8_t *fb16;
+  uint8_t *fb32;
   int needs_redraw;
   uint32_t lut[65536];
 } wasm_window_t;
@@ -120,7 +120,6 @@ int main(void) {
   };
 
   debug_setsyslevel(NULL, 1);
-  debug_setsyslevel("WASM", 2);
   malloc_init();
   disk_init();
 
@@ -146,22 +145,20 @@ static window_t *wasm_create(int encoding, int *width, int *height, int xfactor,
 
   if (encoding == ENC_RGB565) {
     if ((window = sys_calloc(1, sizeof(wasm_window_t))) != NULL) {
-      window->encoding = encoding;
       window->width = *width;
       window->height = *height;
       window->spixel = sizeof(uint16_t);
-      window->fb16 = sys_calloc(window->width * window->height, sizeof(uint16_t));
+      window->fb16 = sys_calloc(window->width * window->height, window->spixel);
       window->fb32 = sys_calloc(window->width * window->height, sizeof(uint32_t));
       window->x = window->width / 2;
       window->y = window->height / 2;
       window->needs_redraw = 1;
       init_lut(window);
-      debug(DEBUG_INFO, "WASM", "framebuffer %dx%d", window->width, window->height);
       debug(DEBUG_INFO, "WASM", "window %dx%d", window->width, window->height);
       init_platform(window->width, window->height);
 
       // close debug so that printed messages do not clobber the screen
-      //debug_close();
+      debug_close();
     }
   } else {
     debug(DEBUG_ERROR, "WASM", "invalid window encoding %d", encoding);
@@ -187,7 +184,7 @@ static int wasm_destroy(window_t *_window) {
 }
 
 static int wasm_render(window_t *_window) {
-  debug(DEBUG_INFO, "WASM", "render");
+  debug(DEBUG_TRACE, "WASM", "render");
   return 0;
 }
 
@@ -219,6 +216,7 @@ static int wasm_destroy_texture(window_t *_window, texture_t *texture) {
     debug(DEBUG_TRACE, "WASM", "destroy_texture t=%p", texture);
     if (texture->buf) sys_free(texture->buf);
     sys_free(texture);
+    r = 0;
   }
 
   return r;
@@ -265,8 +263,8 @@ static int wasm_draw_texture_rect(window_t *_window, texture_t *texture, int tx,
         h = window->height - y;
       }
 
-      s = (uint8_t *)&texture->buf[(ty * texture->width + tx) * window->spixel];
-      d = (uint8_t *)&window->fb16[(y * window->width + x) * window->spixel];
+      s = &texture->buf[(ty * texture->width + tx) * window->spixel];
+      d = &window->fb16[(y * window->width + x) * window->spixel];
       spitch = texture->width * window->spixel;
       dpitch = window->width * window->spixel;
       len = w * window->spixel;
@@ -292,12 +290,13 @@ static int wasm_draw_texture(window_t *window, texture_t *texture, int x, int y)
 }
 
 static int wasm_update_texture_rect(window_t *_window, texture_t *texture, uint8_t *src, int tx, int ty, int w, int h) {
-  wasm_window_t *window = (wasm_window_t *)_window;
+  wasm_window_t *window;
   uint8_t *s, *d;
   int pitch, len, i, r = -1;
-
-  debug(DEBUG_TRACE, "WASM", "update_texture_rect t=%p src=%p tpos=%d,%d tsize=%d,%d", texture, src, tx, ty, w, h);
+  
+  debug(DEBUG_TRACE, "BARE", "update_texture_rect t=%p src=%p tpos=%d,%d tsize=%d,%d", texture, src, tx, ty, w, h);
   if (_window && texture && src && w > 0 && h > 0 && tx >= 0 && ty >= 0 && (tx+w) <= texture->width && (ty+h) <= texture->height) {
+    window = (wasm_window_t *)_window;
     s = &src[(ty * texture->width + tx) * window->spixel];
     d = &texture->buf[(ty * texture->width + tx) * window->spixel];
     pitch = texture->width * window->spixel;
@@ -309,9 +308,9 @@ static int wasm_update_texture_rect(window_t *_window, texture_t *texture, uint8
     }
     r = 0;
   }
-
+  
   return r;
-}
+} 
 
 static void wasm_status(window_t *_window, int *x, int *y, int *buttons) { 
   wasm_window_t *window = (wasm_window_t *)_window;
@@ -348,24 +347,25 @@ static int wasm_event2(window_t *_window, int wait, int *arg1, int *arg2) {
         case 2: // mouse down
           *arg1 = ev.button;
           *arg2 = 1; // single click
-          debug(DEBUG_INFO, "WASM", "button %d down at %d,%d", ev.button, window->x, window->y);
+          window->buttons |= ev.button;
+          debug(DEBUG_TRACE, "WASM", "button %d down at %d,%d", ev.button, window->x, window->y);
           r = WINDOW_BUTTONDOWN;
           break;
         case 3: // mouse up
           *arg1 = ev.button;
           *arg2 = 1; // single click
-          debug(DEBUG_INFO, "WASM", "button %d up   at %d,%d", ev.button, window->x, window->y);
+          window->buttons &= ~ev.button;
+          debug(DEBUG_TRACE, "WASM", "button %d up   at %d,%d", ev.button, window->x, window->y);
           r = WINDOW_BUTTONUP;
           break;
       }
     }
 
     if (window->needs_redraw) {
-      convert_rgb565_to_rgba(window, window->fb16, window->fb32, window->width * window->height);
+      convert_rgb565_to_rgba(window, (uint16_t *)window->fb16, (uint32_t *)window->fb32, window->width * window->height);
     }
-    wake_reason = present_and_wait(window->fb32, window->width, window->height, window->needs_redraw);
+    wake_reason = present_and_wait((uint32_t *)window->fb32, window->width, window->height, window->needs_redraw);
     window->needs_redraw = 0;
-
     // if woken by vsync (wake_reason == 1), render the next frame
     if (wake_reason == 1) {
       window->needs_redraw = 1;
