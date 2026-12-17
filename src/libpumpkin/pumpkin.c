@@ -2457,8 +2457,10 @@ int pumpkin_launcher(char *name, int width, int height) {
       wman_add(pumpkin_module.wm, 0, texture, 0, 0, width, height);
       MemSet(&request, sizeof(launch_request_t), 0);
 #if defined(BUILTIN_LAUNCHER)
-      extern UInt32 LauncherPilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags);
-      request.pilot_main = LauncherPilotMain;
+      if (!StrCompare(name, "Launcher")) {
+        extern UInt32 LauncherPilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags);
+        request.pilot_main = LauncherPilotMain;
+      }
 #endif
       StrNCopy(request.name, name, dmDBNameLength);
       request.code = sysAppLaunchCmdNormalLaunch;
