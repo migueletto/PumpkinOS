@@ -1,4 +1,8 @@
+ifdef WASM
+OBJS=$(SOURCE:%.c=%.wasm)
+else
 OBJS=$(SOURCE:%.c=%.o)
+endif
 LIB=$(BIN)/$(PROGRAM)
 ARCMD=$(AR) -cr
 
