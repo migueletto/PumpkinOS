@@ -3981,10 +3981,10 @@ static int pumpkin_event_single_app(int *key, int *mods, int *buttons, uint8_t *
     if ((ev = pumpkin_module.wp->event2(pumpkin_module.w, wait, &arg1, &arg2)) > 0) {
       switch (ev) {
         case WINDOW_KEYDOWN:
-          pumpkin_set_key(arg1);
-          if (pumpkin_module.dia) {
+          if (arg1 == WINDOW_KEY_F12) {
             ev = 0;
           } else {
+            pumpkin_set_key(arg1);
             *key = arg1;
             *mods = pumpkin_module.modMask;
             *buttons = 0;
