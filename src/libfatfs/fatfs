@@ -20,6 +20,7 @@ case "$1" in
     mkdir -p fs/vfs/app_install
     mkdir -p fs/vfs/app_storage
     cp ../../vfs/app_install/*.prc fs/vfs/app_install
+    cp ../../vfs/app_install/*.pdb fs/vfs/app_install
     ;;
 
   'umount')
