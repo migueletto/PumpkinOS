@@ -7,7 +7,7 @@ OBJS=$(SOURCE:%.c=%.wasm)
 
 pumpkin.zip: $(PROGRAM).html favicon.ico
 	@echo Creating zip
-	@zip pumpkin.zip $(PROGRAM).html $(PROGRAM).js $(PROGRAM).wasm favicon.ico
+	@zip -q pumpkin.zip $(PROGRAM).html $(PROGRAM).js $(PROGRAM).wasm favicon.ico
 
 $(PROGRAM).html: $(OBJS) $(BIN)/libpumpkin.a $(BIN)/libpit.a $(BIN)/libos.a $(BIN)/libfatfs.a
 	@echo Building web resources
