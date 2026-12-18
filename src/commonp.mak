@@ -1,5 +1,8 @@
 PCC       = m68k-palmos-gcc
-PILRC     = $(TOOLS)/pilrc -q -allowLargeRes
+ifdef WASM
+PILRCFLAGS = -D WASM
+endif
+PILRC     = $(TOOLS)/pilrc -q -allowLargeRes $(PILRCFLAGS)
 PRCBUILD  = $(TOOLS)/prcbuild
 BUILDPRC  = build-prc
 DLIBID    = $(shell expr $(SYS_OS) \* 64 + $(SYS_CPU) \* 8 + $(SYS_SIZE))
