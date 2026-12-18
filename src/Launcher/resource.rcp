@@ -33,7 +33,9 @@ MENU ReducedMainMenu
 BEGIN
   PULLDOWN "Pumpkin"
   BEGIN
+#ifndef WASM
     MENUITEM "Exit"         shutdownCmd "E"
+#endif
     MENUITEM "About"        aboutCmd    "A"
   END
 
@@ -75,7 +77,9 @@ MENU ReducedAppListMenu
 BEGIN
   PULLDOWN "Pumpkin"
   BEGIN
+#ifndef WASM
     MENUITEM "Exit"     shutdownCmd "S"
+#endif
     MENUITEM "About"    aboutCmd    "A"
   END
 

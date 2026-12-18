@@ -609,6 +609,12 @@ static void launcherScanAppsSmall(launcher_data_t *data) {
         data->item[i].creator = creator;
         data->item[i].rsrc = true;
         data->item[i].localeIndex = 0xffff;
+#if defined(BUILTIN_PREFS)
+        if (creator == 'Pref') {
+          extern UInt32 PreferencesPilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags);
+          data->item[i].pilot_main = PreferencesPilotMain;
+        }
+#endif
 
         if ((dbRef = DmOpenDatabase(cardNo, data->item[i].dbID, dmModeReadOnly)) != NULL) {
           if ((nameRes = DmGet1Resource(ainRsc, 1000)) != NULL) {
@@ -2546,7 +2552,9 @@ static void MenuEvent(UInt16 id, launcher_data_t *data) {
 
   switch (id) {
     case shutdownCmd:
+ #if !defined(WASM)
       data->finish = true;
+#endif
       break;
     case findCmd:
       find(data);
@@ -3035,7 +3043,7 @@ static void EventLoop(launcher_data_t *data) {
     if (MenuHandleEvent(NULL, &event, &err)) continue;
     if (ApplicationHandleEvent(&event)) continue;
     FrmDispatchEvent(&event);
-  } while (event.eType != appStopEvent && !data->finish);
+  } while (!data->finish);
 
   debug(DEBUG_INFO, "Launcher", "event loop end");
 }
