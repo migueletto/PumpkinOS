@@ -162,7 +162,7 @@ static int socket_select(int socket, uint32_t us, int nf) {
 
 #define FD_FILE   1
 
-#define MAX_FNAME 16
+#define MAX_FNAME 256
 
 typedef struct {
   char *tag;
@@ -903,9 +903,7 @@ int sys_create(const char *pathname, int flags, uint32_t mode) {
 // return  0: fd is not set within tv
 // return  1, fd is set
 int sys_select(int fd, uint32_t us) {
-#if defined(BAREMETAL)
-  return -1;
-#elif defined(WASM)
+#if defined(NO_NETWORK)
   return -1;
 #elif defined(WINDOWS)
   fd_t *f;
@@ -2289,7 +2287,7 @@ void sys_unblock_signals(void) {
 }
 
 void sys_install_handler(int signum, void (*handler)(int)) {
-#if !defined(BAREMETAL) && !defined(WASM)
+#if !defined(NO_PROCES)
 #if defined(WINDOWS)
   signal(signum, handler);
 #else
@@ -2302,7 +2300,7 @@ void sys_install_handler(int signum, void (*handler)(int)) {
 }
 
 void sys_wait(int *status) {
-#if !defined(WINDOWS) && !defined(BAREMETAL) && !defined(WASM)
+#if !defined(WINDOWS) && !defined(NO_PROCESS)
   wait(status);
 #endif
 }

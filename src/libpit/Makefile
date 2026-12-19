@@ -17,7 +17,7 @@ endif
 ifdef NO_PTHREAD
 ifdef BAREMETAL
 SOURCE+=threadsc.c mutexsc.c
-else ifdef WASM
+else
 SOURCE+=threadnull.c mutexnull.c
 endif
 else

@@ -24,7 +24,11 @@ else ifneq ($(wildcard /usr/include/unicorn/unicorn.h),)
 UNICORN_MODULE=UnicornArm
 endif
 
+ifdef SLIM
+EXTRA_MODULES=$(WINDOW_MODULE) libfatfs linux
+else
 EXTRA_MODULES=$(UNICORN_MODULE) $(WINDOW_MODULE) lua Command vi LuaSyntax Japanese libaalsa linux
+endif
 
 else ifeq ($(OSNAME),filc)
 

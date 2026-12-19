@@ -1,5 +1,3 @@
-#include <stdio.h>
-
 #include "sys.h"
 #include "main.h"
 #include "sig.h"

@@ -2798,7 +2798,7 @@ static Boolean MainFormHandleEvent(EventPtr event) {
       UpdateStatus(frm, data, true);
 
       if (!data->armPluginWarning) {
-#if !defined(BAREMETAL) && !defined(WASM)
+#if !defined(SLIM)
         if (pumpkin_get_plugin(armPluginType, sysAnyPluginId) == NULL) {
           FrmAlert(ArmEmulatorAlert);
         }
@@ -3043,6 +3043,9 @@ static void EventLoop(launcher_data_t *data) {
     if (MenuHandleEvent(NULL, &event, &err)) continue;
     if (ApplicationHandleEvent(&event)) continue;
     FrmDispatchEvent(&event);
+#if !defined(WASM)
+    if (event.eType == appStopEvent) break;
+#endif
   } while (!data->finish);
 
   debug(DEBUG_INFO, "Launcher", "event loop end");
