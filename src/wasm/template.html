@@ -3,17 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    canvas {
+      height: 100%;
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+    }
+  </style>
 </head>
 
 <body>
-  <div style="text-align:center;">
-    <canvas id="canvas" width="320" height="544" style="box-shadow: 0px 0px 5px 5px rgb(80,128,176);" oncontextmenu="event.preventDefault()"></canvas>
-  </div>
-  <script type='text/javascript'>
-    var Module = {
-      canvas: (function() { return document.getElementById('canvas'); })()
-    };
-  </script>
+  <canvas id="canvas" oncontextmenu="event.preventDefault()"></canvas>
   <script src="index.js"></script>
 </body>
 </html>

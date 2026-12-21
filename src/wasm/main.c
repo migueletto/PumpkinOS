@@ -129,7 +129,6 @@ EM_JS(void, init_platform, (int width, int height), {
   canvas.tabIndex = 0; 
   canvas.focus();
   window._ctx = canvas.getContext('2d');
-  const rect = canvas.getBoundingClientRect();
 
   window._eventQueue = [];
   window._eventWakeup = null;
@@ -144,10 +143,13 @@ EM_JS(void, init_platform, (int width, int height), {
         x: e.keyCode
       });
     } else {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width  / rect.width;
+      const scaleY = canvas.height / rect.height;
       window._eventQueue.push({
         type,
-        x: Math.round(e.clientX - rect.left),
-        y: Math.round(e.clientY - rect.top),
+        x: Math.round((e.clientX - rect.left) * scaleX),
+        y: Math.round((e.clientY - rect.top)  * scaleY),
         button: e.button
       });
     }
