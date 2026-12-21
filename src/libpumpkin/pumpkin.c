@@ -1176,7 +1176,7 @@ void pumpkin_set_mode(int mode, int dia, int depth) {
   DmOpenRef dbRef;
   uint32_t language;
 
-  if (mode < 0 || mode > 2) mode = 0;
+  if (mode < 0 || mode > 1) mode = 0;
   pumpkin_module.mode = mode;
 
   if (mode == 0) {
@@ -1189,30 +1189,6 @@ void pumpkin_set_mode(int mode, int dia, int depth) {
 
   if (dia) {
     pumpkin_module.dia = dia_init(pumpkin_module.wp, pumpkin_module.w, pumpkin_module.encoding, depth, pumpkin_module.density == kDensityDouble);
-  }
-
-  if (pumpkin_module.mode == 2) {
-    dbID = DmFindDatabase(0, BOOT_NAME);
-    dbRef = DmOpenDatabase(0, dbID, dmModeReadOnly);
-    language = PrefGetPreference(prefLanguage);
-    pumpkin_module.lang = LanguageInit(language);
-    UicInitModule();
-    WinInitModule(pumpkin_module.density, pumpkin_module.width, pumpkin_module.height, pumpkin_module.depth, false, NULL);
-    FntInitModule(pumpkin_module.density);
-    FrmInitModule();
-    KeyboardInitModule();
-    if (dia) {
-      pumpkin_dia_kbd();
-    }
-    DmCloseDatabase(dbRef);
-    debug(DEBUG_INFO, PUMPKINOS, "mode 2 inited");
-
-    if (pumpkin_module.wp->average) {
-      UInt16 size = 0;
-      if (PrefGetAppPreferences('toch', 1, &pumpkin_module.calibration, &size, true) == noPreferenceFound) {
-        pumpkin_calibrate(0);
-      }
-    }
   }
 }
 
@@ -3115,20 +3091,16 @@ static int draw_task(int i, int *x, int *y, int *w, int *h) {
           debug(DEBUG_INFO, PUMPKINOS, "task %d (%s) display changed from %dx%d to %dx%d", i, pumpkin_module.tasks[i].name,
               pumpkin_module.tasks[i].width, pumpkin_module.tasks[i].height, width, height);
           if (pumpkin_changed_display(&pumpkin_module.tasks[i], screen, width, height) == 0) {
-            if (pumpkin_module.mode == 2) {
-              pumpkin_forward_msg(i, MSG_DISPLAY, width, height, 0);
-            } else {
-              task = (pumpkin_task_t *)thread_get(task_key);
-              task->width = width;
-              task->height = height;
-              prev = WinSetCoordinateSystem(kCoordinatesDouble);
-              WinSetDisplayExtent(width, height);
-              WinSetCoordinateSystem(prev);
-              MemSet(&event, sizeof(EventType), 0);
-              event.eType = winDisplayChangedEvent;
-              RctSetRectangle(&event.data.winDisplayChanged.newBounds, 0, 0, width, height);
-              EvtAddEventToQueue(&event);
-            }
+            task = (pumpkin_task_t *)thread_get(task_key);
+            task->width = width;
+            task->height = height;
+            prev = WinSetCoordinateSystem(kCoordinatesDouble);
+            WinSetDisplayExtent(width, height);
+            WinSetCoordinateSystem(prev);
+            MemSet(&event, sizeof(EventType), 0);
+            event.eType = winDisplayChangedEvent;
+            RctSetRectangle(&event.data.winDisplayChanged.newBounds, 0, 0, width, height);
+            EvtAddEventToQueue(&event);
           }
         }
       }
@@ -3633,7 +3605,6 @@ int pumpkin_sys_event(void) {
 
       if (pumpkin_module.dia) {
         if (dia_update(pumpkin_module.dia)) {
-          if (pumpkin_module.mode == 2) dia_refresh(pumpkin_module.dia);
           pumpkin_module.render = 1;
         }
       }
