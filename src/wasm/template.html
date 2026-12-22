@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <link rel="manifest" href="manifest.json">
   <style>
     html, body {
       margin: 0;
@@ -23,5 +24,14 @@
 <body>
   <canvas id="canvas" oncontextmenu="event.preventDefault()"></canvas>
   <script src="index.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then((reg) => console.log('Service worker registered:', reg.scope))
+          .catch((err) => console.error('Service worker registration failed:', err));
+      });
+    }
+  </script>
 </body>
 </html>
