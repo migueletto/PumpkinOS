@@ -20,6 +20,8 @@ endif
 
 ifneq ($(UNICORN),)
 UNICORN_MODULE=UnicornArm
+else ifeq ($(SYS_CPU),2)
+UNICORN_MODULE=libunicorn UnicornArm
 else ifneq ($(wildcard /usr/include/unicorn/unicorn.h),)
 UNICORN_MODULE=UnicornArm
 endif

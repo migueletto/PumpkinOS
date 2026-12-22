@@ -23,7 +23,12 @@ include ../common.mak
 
 ifeq ($(OSNAME),GNU/Linux)
 ifeq ($(UNICORN),)
+ifeq ($(SYS_CPU),2)
+UNICORN_INC=-I$(SRC)/libunicorn/include
+UNICORN_LIB=$(SRC)/libunicorn/libunicorn.a
+else
 UNICORN_LIB=-lunicorn
+endif
 else
 UNICORN_INC=-I$(UNICORN)/include
 UNICORN_LIB=$(UNICORN)/build/libunicorn.a
