@@ -134,6 +134,7 @@ typedef struct {
   int m68k;
   int pace;
   char name[dmDBNameLength];
+  Boolean littleEndian;
   uint16_t density, depth;
   uint32_t alarm_time;
   uint32_t alarm_data;
@@ -1172,10 +1173,6 @@ char *pumpkin_get_string_option(char *name) {
 }
 
 void pumpkin_set_mode(int mode, int dia, int depth) {
-  LocalID dbID;
-  DmOpenRef dbRef;
-  uint32_t language;
-
   if (mode < 0 || mode > 1) mode = 0;
   pumpkin_module.mode = mode;
 
@@ -1997,7 +1994,6 @@ static int pumpkin_local_init(int i, uint32_t taskId, texture_t *texture, uint32
   LocalID dbID;
   UInt32 language, regSize;
   UInt16 size;
-  Boolean littleEndian;
   LmLocaleType locale;
   char screator[8];
   char buf[32];
@@ -2156,16 +2152,15 @@ static int pumpkin_local_init(int i, uint32_t taskId, texture_t *texture, uint32
     task->osversion = pumpkin_module.osversion;
   }
 
-  littleEndian = false;
-
   if ((regDisplay = pumpkin_reg_get(creator, regDisplayID, &regSize)) != NULL) {
     task->depth = (regDisplay->depth & 0x7FFF) <= pumpkin_module.depth ? (regDisplay->depth & 0x7FFF) : pumpkin_module.depth;
     task->density = regDisplay->density <= pumpkin_module.density ? regDisplay->density : pumpkin_module.density;
-    littleEndian = (regDisplay->depth & 0x8000) == 0x8000;
+    task->littleEndian = (regDisplay->depth & 0x8000) == 0x8000;
     MemPtrFree(regDisplay);
   } else {
     task->depth = pumpkin_module.depth;
     task->density = pumpkin_module.density;
+    task->littleEndian = false;
   }
 
   width = task->width;
@@ -2186,7 +2181,7 @@ static int pumpkin_local_init(int i, uint32_t taskId, texture_t *texture, uint32
   pumpkin_module.tasks[i].depth = task->depth;
 
   UicInitModule();
-  WinInitModule(task->density, width, height, task->depth, littleEndian, NULL);
+  WinInitModule(task->density, width, height, task->depth, task->littleEndian, NULL);
   FntInitModule(task->density);
   FrmInitModule();
   InsPtInitModule();
@@ -2876,6 +2871,10 @@ static uint32_t pumpkin_launch_request(LocalID dbID, char *name, UInt16 cmd, lau
   ErrJumpBuf jmpbuf;
   BitmapType *bmp;
   WinHandle wh, draw;
+  Boolean littleEndian;
+  UInt16 depth, density;
+  UInt32 creator, regSize;
+  RegDisplayType *regDisplay;
   void *old;
   void *win_module;
   void *fnt_module;
@@ -2939,8 +2938,20 @@ static uint32_t pumpkin_launch_request(LocalID dbID, char *name, UInt16 cmd, lau
 
   if (pumpkin_module.mode != 0) {
     debug(DEBUG_INFO, PUMPKINOS, "spawning \"%s\" with launchCode %d", name, cmd);
+    depth = pumpkin_module.depth;
+    density = pumpkin_module.density;
+    littleEndian = false;
+    if (DmDatabaseInfo(0, dbID, name, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &creator) == errNone) {
+      pumpkin_reg_import(creator);
+      if ((regDisplay = pumpkin_reg_get(creator, regDisplayID, &regSize)) != NULL) {
+        depth = (regDisplay->depth & 0x7FFF) <= pumpkin_module.depth ? (regDisplay->depth & 0x7FFF) : pumpkin_module.depth;
+        density = regDisplay->density <= pumpkin_module.density ? regDisplay->density : pumpkin_module.density;
+        littleEndian = (regDisplay->depth & 0x8000) == 0x8000;
+        MemPtrFree(regDisplay);
+      }
+    }
     old = UIColorSaveTable();
-    win_module = WinReinitModule(NULL);
+    win_module = WinReinitModule(NULL, density, depth, littleEndian);
     fnt_module = FntReinitModule(NULL);
     frm_module = FrmReinitModule(NULL);
     fld_module = FldReinitModule(NULL);
@@ -2963,7 +2974,7 @@ static uint32_t pumpkin_launch_request(LocalID dbID, char *name, UInt16 cmd, lau
     pumpkin_launched(launched);
     InsPtEnable(false);
     UIColorRestoreTable(old);
-    WinReinitModule(win_module);
+    WinReinitModule(win_module, 0, 0, false);
     FntReinitModule(fnt_module);
     MenuReinitModule(menu_module);
     FldReinitModule(fld_module);

@@ -687,7 +687,7 @@ char *FtrPsysName(UInt32 num);
 Err FtrGetPtr(UInt32 creator, UInt16 featureNum, void **valueP);
 
 int WinInitModule(UInt16 density, UInt16 width, UInt16 height, UInt16 depth, Boolean littleEndian, WinHandle displayWindow);
-void *WinReinitModule(void *module);
+void *WinReinitModule(void *module, UInt16 density, UInt16 depth, Boolean littleEndian);
 int WinFinishModule(Boolean deleteDisplay);
 int FntInitModule(UInt16 density);
 void *FntReinitModule(void *module);

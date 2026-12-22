@@ -235,7 +235,7 @@ int WinInitModule(UInt16 density, UInt16 width, UInt16 height, UInt16 depth, Boo
   return 0;
 }
 
-void *WinReinitModule(void *module) {
+void *WinReinitModule(void *module, UInt16 density, UInt16 depth, Boolean littleEndian) {
   win_module_t *old = NULL;
 
   if (module) {
@@ -243,7 +243,7 @@ void *WinReinitModule(void *module) {
     pumpkin_set_local_storage(win_key, module);
   } else {
     old = (win_module_t *)pumpkin_get_local_storage(win_key);
-    WinInitModule(old->density, old->width, old->height, old->maxDepth, old->littleEndian, NULL);
+    WinInitModule(density, old->width, old->height, depth, littleEndian, NULL);
   }
 
   return old;
