@@ -222,6 +222,7 @@ static inline void uc_common_init(struct uc_struct* uc)
     ret = UC_ERR_OK;                          \
 } while(0)
 
+#if 0
 #define CHECK_RET_DEPRECATE(ret, regid) do {                                    \
     if (ret == UC_ERR_ARG && !getenv("UC_IGNORE_REG_BREAK")) {                  \
         fprintf(stderr,                                                         \
@@ -232,6 +233,13 @@ static inline void uc_common_init(struct uc_struct* uc)
         "submit an issue to https://github.com/unicorn-engine/unicorn. "        \
         "Set UC_IGNORE_REG_BREAK=1 to ignore this warning.\n",                  \
         regid);                                                                 \
+        ret = UC_ERR_OK;                                                        \
+    }                                                                           \
+} while (0)
+#endif
+
+#define CHECK_RET_DEPRECATE(ret, regid) do {                                    \
+    if (ret == UC_ERR_ARG && !getenv("UC_IGNORE_REG_BREAK")) {                  \
         ret = UC_ERR_OK;                                                        \
     }                                                                           \
 } while (0)

@@ -39,7 +39,7 @@ $(DLIB): $(PROGRAM).dlib
 	@cp $(PROGRAM).dlib $(DLIB)
 	@$(STRIP) $(DLIB)
 
-$(PROGRAM).dlib: $(OBJS) $(STUBS_OPT)
+$(PROGRAM).dlib: $(OBJS) $(STUBS_OPT) $(EXTRALIBS)
 	@echo Linking $(PROGRAM).dlib
 	@$(CC) -shared -o $(PROGRAM).dlib $(OBJS) $(STUBS_OPT) $(LIBS)
 

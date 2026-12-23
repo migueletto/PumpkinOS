@@ -1153,6 +1153,7 @@ typedef struct TCGTargetOpDef {
     const char *args_ct_str[TCG_MAX_OP_ARGS];
 } TCGTargetOpDef;
 
+#if 0
 #ifndef NDEBUG
 #define tcg_abort() \
 do {\
@@ -1162,6 +1163,9 @@ do {\
 #else
 #define tcg_abort() abort()
 #endif
+#endif
+
+#define tcg_abort()
 
 bool tcg_op_supported(TCGOpcode op);
 

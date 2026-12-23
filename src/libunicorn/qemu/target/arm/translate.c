@@ -735,8 +735,9 @@ void arm_test_cc(TCGContext *tcg_ctx, DisasCompare *cmp, int cc)
         goto no_invert;
 
     default:
-        fprintf(stderr, "Bad condition code 0x%x\n", cc);
-        abort();
+        //fprintf(stderr, "Bad condition code 0x%x\n", cc);
+        //abort();
+				break;
     }
 
     if (cc & 1) {
@@ -4562,7 +4563,7 @@ static const TCGOpcode ushl_list[] = {
     INDEX_op_shrv_vec, INDEX_op_cmp_vec, 0
 };
 
-const GVecGen3 ushl_op[4] = {
+static const GVecGen3 ushl_op[4] = {
     { .fniv = gen_ushl_vec,
       .fno = gen_helper_gvec_ushl_b,
       .opt_opc = ushl_list,

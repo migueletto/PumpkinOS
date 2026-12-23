@@ -7601,6 +7601,7 @@ static void add_cpreg_to_hashtable(ARMCPU *cpu, const ARMCPRegInfo *r,
         // assert(!raw_accessors_invalid(r2));
     }
 
+#if 0
     /* Overriding of an existing definition must be explicitly
      * requested.
      */
@@ -7616,6 +7617,7 @@ static void add_cpreg_to_hashtable(ARMCPU *cpu, const ARMCPRegInfo *r,
             g_assert_not_reached();
         }
     }
+#endif
     g_hash_table_insert(cpu->cp_regs, key, r2);
 }
 

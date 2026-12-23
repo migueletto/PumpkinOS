@@ -1633,6 +1633,7 @@ static inline const char *tcg_find_helper(TCGContext *s, uintptr_t val)
     return ret;
 }
 
+#if 0
 static char *tcg_get_arg_str_ptr(TCGContext *s, char *buf, int buf_size,
                                  TCGTemp *ts)
 {
@@ -1893,6 +1894,7 @@ void tcg_dump_op(TCGContext *s, bool have_prefs, TCGOp* op)
 
     fprintf(stderr, "\n");
 }
+#endif
 
 #if 0
 static gboolean tcg_dump_tb(gpointer key, gpointer value, gpointer data)
@@ -1918,6 +1920,7 @@ static void tcg_dump_tbs(TCGContext *s)
 }
 #endif
 
+#if 0
 void tcg_dump_ops(TCGContext *s, bool have_prefs, const char *headline)
 {
     TCGOp *op;
@@ -1939,6 +1942,7 @@ void tcg_dump_ops(TCGContext *s, bool have_prefs, const char *headline)
         tcg_dump_op(s, have_prefs, op);
     }
 }
+#endif
 
 static inline bool tcg_regset_single(TCGRegSet d)
 {
@@ -3029,7 +3033,8 @@ static TCGReg tcg_reg_alloc(TCGContext *s, TCGRegSet required_regs,
         }
     }
 
-    tcg_abort();
+    //tcg_abort();
+    return 0;
 }
 
 /* Make sure the temporary is in a register.  If needed, allocate the register

@@ -18,8 +18,8 @@
 
 static void error_exit(int err, const char *msg)
 {
-    fprintf(stderr, "qemu: %s: %s\n", msg, strerror(err));
-    abort();
+    //fprintf(stderr, "qemu: %s: %s\n", msg, strerror(err));
+    //abort();
 }
 
 int qemu_thread_create(struct uc_struct *uc, QemuThread *thread, const char *name,
