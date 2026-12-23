@@ -1009,6 +1009,7 @@ uc_err uc_mem_write(uc_engine *uc, uint64_t address, const void *_bytes,
     }
 }
 
+#if 0
 #define TIMEOUT_STEP 2 // microseconds
 static void *_timeout_fn(void *arg)
 {
@@ -1039,6 +1040,7 @@ static void enable_emu_timer(uc_engine *uc, uint64_t timeout)
     qemu_thread_create(uc, &uc->timer, "timeout", _timeout_fn, uc,
                        QEMU_THREAD_JOINABLE);
 }
+#endif
 
 static void hook_count_cb(struct uc_struct *uc, uint64_t address, uint32_t size,
                           void *user_data)
@@ -1221,9 +1223,11 @@ uc_err uc_emu_start(uc_engine *uc, uint64_t begin, uint64_t until,
         uc->exits[uc->nested_level - 1] = until;
     }
 
+#if 0
     if (timeout) {
         enable_emu_timer(uc, timeout * 1000); // microseconds -> nanoseconds
     }
+#endif
 
     uc->vm_start(uc);
 
@@ -1241,10 +1245,12 @@ uc_err uc_emu_start(uc_engine *uc, uint64_t begin, uint64_t until,
         restore_jit_state(uc);
     }
 
+#if 0
     if (timeout) {
         // wait for the timer to finish
         qemu_thread_join(&uc->timer);
     }
+#endif
 
     // We may be in a nested uc_emu_start and thus clear invalid_error
     // once we are done.
@@ -3060,11 +3066,11 @@ void trace_end(uc_tracer *tracer, trace_loc loc, const char *fmt, ...)
 
     va_start(args, fmt);
 
-    //vfprintf(stderr, fmt, args);
+    vfprintf(stderr, fmt, args);
 
     va_end(args);
 
-    //fprintf(stderr, "%.6fus\n",
-            //(double)(end - tracer->starts[loc]) / (double)(1000));
+    fprintf(stderr, "%.6fus\n",
+            (double)(end - tracer->starts[loc]) / (double)(1000));
 }
 #endif
