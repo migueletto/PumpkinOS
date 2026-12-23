@@ -37,7 +37,12 @@ endif
 
 ifeq ($(OSNAME),Msys)
 ifeq ($(UNICORN),)
+ifeq ($(SYS_CPU),2)
+UNICORN_INC=-I$(SRC)/libunicorn/include
+UNICORN_LIB=$(SRC)/libunicorn/libunicorn.a
+else
 $(error Missing UNICORN parameter (UNICORN must point to your Unicorn root directory))
+endif
 else
 UNICORN_INC=-I$(UNICORN)/include
 UNICORN_LIB=$(UNICORN)/lib/libunicorn.a

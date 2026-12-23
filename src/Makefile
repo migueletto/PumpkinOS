@@ -42,9 +42,11 @@ else ifeq ($(OSNAME),Msys)
 
 ifneq ($(UNICORN),)
 UNICORN_MODULE=UnicornArm
+else ifeq ($(SYS_CPU),2)
+UNICORN_MODULE=libunicorn UnicornArm
 endif
 
-EXTRA_MODULES=$(UNICORN_MODULE) Command vi LuaSyntax Japanese windows
+EXTRA_MODULES=$(UNICORN_MODULE) lua Command vi LuaSyntax Japanese windows
 
 else ifeq ($(OSNAME),Haiku)
 
@@ -52,7 +54,7 @@ ifneq ($(UNICORN),)
 UNICORN_MODULE=UnicornArm
 endif
 
-EXTRA_MODULES=$(UNICORN_MODULE) Command vi LuaSyntax liblsdl2 Japanese haiku
+EXTRA_MODULES=$(UNICORN_MODULE) lua Command vi LuaSyntax liblsdl2 Japanese haiku
 
 else ifeq ($(OSNAME),baremetal)
 

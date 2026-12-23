@@ -35,12 +35,12 @@ void init_get_clock(void)
 {
     LARGE_INTEGER freq;
     int ret = QueryPerformanceFrequency(&freq);
-#if 0
     if (ret == 0) {
+#if 0
         fprintf(stderr, "Could not calibrate ticks\n");
         exit(1);
-    }
 #endif
+    }
     clock_freq = freq.QuadPart;
 }
 
