@@ -3283,12 +3283,13 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
       debug(DEBUG_INFO, PUMPKINOS, "Host OS is SerenityOS");
       break;
     case 4:
-    // 4 used to be Android
-      debug(DEBUG_INFO, PUMPKINOS, "Host OS is baremetal");
+      debug(DEBUG_INFO, PUMPKINOS, "Host OS is Android");
       break;
-    // 5 used to be Emscripten
-    case 6:
+    case 5:
       debug(DEBUG_INFO, PUMPKINOS, "Host OS is wasm");
+      break;
+    case 6:
+      debug(DEBUG_INFO, PUMPKINOS, "Host OS is baremetal");
       break;
     case 7:
       debug(DEBUG_INFO, PUMPKINOS, "Host OS is Haiku");

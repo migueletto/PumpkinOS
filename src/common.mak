@@ -144,35 +144,18 @@ OS=Serenity
 OSDEFS=$(MBITS) -DSERENITY -DSOEXT=\"$(SOEXT)\" -I$(SERENITY)/Build/x86_64/Root/usr/include -D_GNU_SOURCE
 CC=$(SERENITY)/Toolchain/Local/x86_64/bin/x86_64-pc-serenity-gcc
 
-else ifeq ($(OSNAME),Kernel)
-SYS_OS=6
-SOEXT=.a
-LUAPLAT=linux
-OS=Linux
-OSDEFS=$(MBITS) -DKERNEL $(RPI_DEFS) -DSOEXT=\"$(SOEXT)\"
-CC=gcc
+else ifeq ($(OSNAME),Android)
 
-else ifeq ($(OSNAME),Haiku)
-SYS_OS=7
-EXTLIBS=-lnetwork
-SOEXT=.so
-LUAPLAT=posix
-OS=Haiku
-OSDEFS=$(MBITS) -DHAIKU -DSOEXT=\"$(SOEXT)\"
-CC=gcc
-FC=gfortran
+ANDROID_API ?= 34
+SDK ?= $(HOME)/Android/Sdk
+NDK ?= $(SDK)/ndk/27.0.12077973
+GLUE_DIR := $(NDK)/sources/android/native_app_glue
 
-else ifeq ($(OSNAME),baremetal)
 SYS_OS=4
-SOEXT=.a
-OS=baremetal
-MBITS=-m64
-OSDEFS=$(MBITS) -DSOEXT=\"$(SOEXT)\" -nostdlib -nostartfiles -nodefaultlibs -falign-functions=16 -fomit-frame-pointer -mno-red-zone -fno-builtin -fno-pie -mcmodel=large -fno-tree-vectorize -DBAREMETAL
-# -fno-tree-vectorize: avoid using xmm registers
-# -fsanitize=alignment -fsanitize-undefined-trap-on-error: help debuging memory alignment faults
-CC=gcc
+SOEXT=.so
+OSDEFS=-DSOEXT=\"$(SOEXT)\" -DANDROID -I$(GLUE_DIR)
+CC=$(NDK)/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android$(ANDROID_API)-clang
 SLIM=1
-BAREMETAL=1
 
 else ifeq ($(OSNAME),wasm)
 SYS_OS=5
@@ -183,6 +166,28 @@ CC=emcc
 SLIM=1
 WASM=1
 CSTD=-std=gnu99
+
+else ifeq ($(OSNAME),baremetal)
+SYS_OS=6
+SOEXT=.a
+OS=baremetal
+MBITS=-m64
+OSDEFS=$(MBITS) -DSOEXT=\"$(SOEXT)\" -nostdlib -nostartfiles -nodefaultlibs -falign-functions=16 -fomit-frame-pointer -mno-red-zone -fno-builtin -fno-pie -mcmodel=large -fno-tree-vectorize -DBAREMETAL
+# -fno-tree-vectorize: avoid using xmm registers
+# -fsanitize=alignment -fsanitize-undefined-trap-on-error: help debuging memory alignment faults
+CC=gcc
+SLIM=1
+BAREMETAL=1
+
+else ifeq ($(OSNAME),Haiku)
+SYS_OS=7
+EXTLIBS=-lnetwork
+SOEXT=.so
+LUAPLAT=posix
+OS=Haiku
+OSDEFS=$(MBITS) -DHAIKU -DSOEXT=\"$(SOEXT)\"
+CC=gcc
+FC=gfortran
 
 else
 $(error Unknown OS $(OSNAME))

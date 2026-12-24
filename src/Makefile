@@ -64,6 +64,10 @@ else ifeq ($(OSNAME),wasm)
 
 EXTRA_MODULES=libfatfs wasm
 
+else ifeq ($(OSNAME),Android)
+
+EXTRA_MODULES=libfatfs android
+
 endif
 
 MODULES=$(BASE_MODULES) $(EXTRA_MODULES)
