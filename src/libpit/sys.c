@@ -78,10 +78,6 @@
 #include "bm.h"
 #endif
 
-#if defined(RPI)
-#include "bcm2835.h"
-#endif
-
 #if defined(BUILTIN_FILEIO)
 #include "ff.h"
 #endif
