@@ -14,6 +14,7 @@
 #ifndef MEMORY_H
 #define MEMORY_H
 
+#include "sys.h"
 #include "exec/cpu-common.h"
 #include "exec/hwaddr.h"
 #include "exec/memattrs.h"
@@ -1176,7 +1177,7 @@ MemTxResult address_space_read(AddressSpace *as, hwaddr addr,
             mr = flatview_translate(as->uc, fv, addr, &addr1, &l, false, attrs);
             if (len == l && memory_access_is_direct(mr, false)) {
                 ptr = qemu_map_ram_ptr(mr->uc, mr->ram_block, addr1);
-                memcpy(buf, ptr, len);
+                sys_memcpy(buf, ptr, len);
             } else {
                 result = flatview_read_continue(as->uc, fv, addr, attrs, buf, len,
                                                 addr1, l, mr);

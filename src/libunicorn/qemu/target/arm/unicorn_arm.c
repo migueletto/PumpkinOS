@@ -2,6 +2,7 @@
 /* By Nguyen Anh Quynh <aquynh@gmail.com>, 2015 */
 /* Modified for Unicorn Engine by Chen Huitao<chenhuitao@hfmrit.com>, 2020 */
 
+#include "sys.h"
 #include "qemu/typedefs.h"
 #include "unicorn/unicorn.h"
 #include "sysemu/cpus.h"
@@ -99,7 +100,7 @@ static void reg_reset(struct uc_struct *uc)
     (void)uc;
 
     env = uc->cpu->env_ptr;
-    memset(env->regs, 0, sizeof(env->regs));
+    sys_memset(env->regs, 0, sizeof(env->regs));
 
     env->pc = 0;
 }
@@ -704,11 +705,11 @@ static uc_err uc_arm_context_save(struct uc_struct *uc, uc_context *context)
     } else {                                                                   \
         *(uint32_t *)p = nr;                                                   \
         p += sizeof(uint32_t);                                                 \
-        memcpy(p, (void *)field, sizeof(uint32_t) * nr);                       \
+        sys_memcpy(p, (void *)field, sizeof(uint32_t) * nr);                       \
         p += sizeof(uint32_t) * nr;                                            \
     }
     p = context->data;
-    memcpy(p, uc->cpu->env_ptr, uc->cpu_context_size);
+    sys_memcpy(p, uc->cpu->env_ptr, uc->cpu_context_size);
     p += uc->cpu_context_size;
 
     nr = cpu->pmsav7_dregion;
@@ -740,7 +741,7 @@ static uc_err uc_arm_context_restore(struct uc_struct *uc, uc_context *context)
     if (ctx_nr != 0) {                                                         \
         p += sizeof(uint32_t);                                                 \
         if (field && ctx_nr == nr) {                                           \
-            memcpy(field, p, sizeof(uint32_t) * ctx_nr);                       \
+            sys_memcpy(field, p, sizeof(uint32_t) * ctx_nr);                       \
         }                                                                      \
         p += sizeof(uint32_t) * ctx_nr;                                        \
     } else {                                                                   \
@@ -748,7 +749,7 @@ static uc_err uc_arm_context_restore(struct uc_struct *uc, uc_context *context)
     }
 
     p = context->data;
-    memcpy(uc->cpu->env_ptr, p, uc->cpu_context_size);
+    sys_memcpy(uc->cpu->env_ptr, p, uc->cpu_context_size);
     p += uc->cpu_context_size;
 
     nr = cpu->pmsav7_dregion;

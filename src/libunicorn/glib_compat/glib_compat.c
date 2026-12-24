@@ -24,10 +24,8 @@
 #define _GNU_SOURCE
 #endif
 
-#include <string.h>
-#include <stdlib.h>
+#include "sys.h"
 #include <stdio.h>
-#include <limits.h>
 
 #include "glib_compat.h"
 
@@ -88,7 +86,7 @@ guint g_str_hash (gconstpointer v)
 
 gboolean g_str_equal(gconstpointer v1, gconstpointer v2)
 {
-    return strcmp((const char*)v1, (const char*)v2) == 0;
+    return sys_strcmp((const char*)v1, (const char*)v2) == 0;
 }
 
 // g_int_hash() is lifted from glib-2.28.0/glib/gutils.c
@@ -135,11 +133,11 @@ void g_list_free(GList *list)
     if (list) prev = list->prev;
     for (lp = list; lp; lp = next) {
         next = lp->next;
-        free(lp);
+        sys_free(lp);
     }
     for (lp = prev; lp; lp = prev) {
         prev = lp->prev;
-        free(lp);
+        sys_free(lp);
     }
 }
 
@@ -313,7 +311,7 @@ void g_slist_free(GSList *list)
     GSList *lp, *next;
     for (lp = list; lp; lp = next) {
         next = lp->next;
-        free(lp);
+        sys_free(lp);
     }
 }
 
@@ -1049,7 +1047,7 @@ static void g_hash_table_remove_all_nodes (GHashTable *hash_table,
 
     /* We need to set node->key_hash = 0 for all nodes - might as well be GC
      * friendly and clear everything */
-    memset (hash_table->nodes, 0, hash_table->size * sizeof (GHashNode));
+    sys_memset (hash_table->nodes, 0, hash_table->size * sizeof (GHashNode));
 
     hash_table->nnodes = 0;
     hash_table->noccupied = 0;
@@ -1262,24 +1260,20 @@ gpointer g_realloc(gpointer ptr, size_t size)
 
 char *g_strdup(const char *str)
 {
-#ifdef _MSC_VER
-    return str ? _strdup(str) : NULL;
-#else
-    return str ? strdup(str) : NULL;
-#endif
+    return str ? sys_strdup(str) : NULL;
 }
 
 char *g_strdup_printf(const char *format, ...)
 {
-    va_list ap;
+    sys_va_list ap;
     char *res;
-    va_start(ap, format);
+    sys_va_start(ap, format);
     res = g_strdup_vprintf(format, ap);
-    va_end(ap);
+    sys_va_end(ap);
     return res;
 }
 
-char *g_strdup_vprintf(const char *format, va_list ap)
+char *g_strdup_vprintf(const char *format, sys_va_list ap)
 {
     char *str_res = NULL;
 #ifdef _MSC_VER
@@ -1302,8 +1296,8 @@ char *g_strdup_vprintf(const char *format, va_list ap)
 char *g_strndup(const char *str, size_t n)
 {
     /* try to mimic glib's g_strndup */
-    char *res = calloc(n + 1, 1);
-    strncpy(res, str, n);
+    char *res = sys_calloc(n + 1, 1);
+    sys_strncpy(res, str, n);
     return res;
 }
 
@@ -1322,7 +1316,7 @@ gpointer g_memdup(gconstpointer mem, size_t byte_size)
 {
     if (mem) {
         void *res = g_malloc(byte_size);
-        memcpy(res, mem, byte_size);
+        sys_memcpy(res, mem, byte_size);
         return res;
     }
     return NULL; 
@@ -1369,25 +1363,25 @@ gpointer g_renew_(size_t sz, gpointer mem, size_t n_structs)
  */
 gchar* g_strconcat (const gchar *string1, ...)
 {
-    va_list ap;
+    sys_va_list ap;
     char *res;
-    size_t sz = strlen(string1);
-    va_start(ap, string1);
+    size_t sz = sys_strlen(string1);
+    sys_va_start(ap, string1);
     while (1) {
-        char *arg = va_arg(ap, char*);
+        char *arg = sys_va_arg(ap, char*);
         if (arg == NULL) break;
-        sz += strlen(arg);
+        sz += sys_strlen(arg);
     }
-    va_end(ap);
+    sys_va_end(ap);
     res = g_malloc(sz + 1);
-    strcpy(res, string1);
-    va_start(ap, string1);
+    sys_strcpy(res, string1);
+    sys_va_start(ap, string1);
     while (1) {
-        char *arg = va_arg(ap, char*);
+        char *arg = sys_va_arg(ap, char*);
         if (arg == NULL) break;
-        strcat(res, arg);
+        sys_strcat(res, arg);
     }
-    va_end(ap);
+    sys_va_end(ap);
     return res;
 }
 
@@ -1431,10 +1425,10 @@ gchar** g_strsplit (const gchar *string,
         max_tokens = G_MAXINT;
 
     remainder = string;
-    s = strstr (remainder, delimiter);
+    s = sys_strstr (remainder, delimiter);
     if (s)
     {
-        gsize delimiter_len = strlen (delimiter);
+        gsize delimiter_len = sys_strlen (delimiter);
 
         while (--max_tokens && s)
         {
@@ -1445,7 +1439,7 @@ gchar** g_strsplit (const gchar *string,
                     g_strndup (remainder, len));
             n++;
             remainder = s + delimiter_len;
-            s = strstr (remainder, delimiter);
+            s = sys_strstr (remainder, delimiter);
         }
     }
     if (*string)
@@ -1488,5 +1482,5 @@ int g_strcmp0 (const char *str1, const char *str2)
     if (!str1 || !str2)
         return 0;
 
-    return strcmp(str1, str2);
+    return sys_strcmp(str1, str2);
 }

@@ -1,32 +1,10 @@
 #ifndef BSWAP_H
 #define BSWAP_H
 
+#include "sys.h"
 #include "osdep.h"
 #include "fpu/softfloat-types.h"
 
-#ifdef CONFIG_MACHINE_BSWAP_H
-# include <sys/endian.h>
-# include <machine/bswap.h>
-#elif defined(__FreeBSD__)
-# include <sys/endian.h>
-#elif defined(CONFIG_BYTESWAP_H)
-# include <byteswap.h>
-
-static inline uint16_t bswap16(uint16_t x)
-{
-    return bswap_16(x);
-}
-
-static inline uint32_t bswap32(uint32_t x)
-{
-    return bswap_32(x);
-}
-
-static inline uint64_t bswap64(uint64_t x)
-{
-    return bswap_64(x);
-}
-# else
 static inline uint16_t bswap16(uint16_t x)
 {
     return (((x & 0x00ff) << 8) |
@@ -52,7 +30,6 @@ static inline uint64_t bswap64(uint64_t x)
             ((x & 0x00ff000000000000ULL) >> 40) |
             ((x & 0xff00000000000000ULL) >> 56));
 }
-#endif /* ! CONFIG_MACHINE_BSWAP_H */
 
 static inline void bswap16s(uint16_t *s)
 {
@@ -330,72 +307,44 @@ static inline void stb_p(void *ptr, uint8_t v)
 static inline int lduw_he_p(const void *ptr)
 {
     uint16_t r;
-#ifdef _MSC_VER
-    memcpy(&r, ptr, sizeof(r));
-#else
-    __builtin_memcpy(&r, ptr, sizeof(r));
-#endif
+    sys_memcpy(&r, ptr, sizeof(r));
     return r;
 }
 
 static inline int ldsw_he_p(const void *ptr)
 {
     int16_t r;
-#ifdef _MSC_VER
-    memcpy(&r, ptr, sizeof(r));
-#else
-    __builtin_memcpy(&r, ptr, sizeof(r));
-#endif
+    sys_memcpy(&r, ptr, sizeof(r));
     return r;
 }
 
 static inline void stw_he_p(void *ptr, uint16_t v)
 {
-#ifdef _MSC_VER
-    memcpy(ptr, &v, sizeof(v));
-#else
-    __builtin_memcpy(ptr, &v, sizeof(v));
-#endif
+    sys_memcpy(ptr, &v, sizeof(v));
 }
 
 static inline int ldl_he_p(const void *ptr)
 {
     int32_t r;
-#ifdef _MSC_VER
-    memcpy(&r, ptr, sizeof(r));
-#else
-    __builtin_memcpy(&r, ptr, sizeof(r));
-#endif
+    sys_memcpy(&r, ptr, sizeof(r));
     return r;
 }
 
 static inline void stl_he_p(void *ptr, uint32_t v)
 {
-#ifdef _MSC_VER
-    memcpy(ptr, &v, sizeof(v));
-#else
-    __builtin_memcpy(ptr, &v, sizeof(v));
-#endif
+    sys_memcpy(ptr, &v, sizeof(v));
 }
 
 static inline uint64_t ldq_he_p(const void *ptr)
 {
     uint64_t r;
-#ifdef _MSC_VER
-    memcpy(&r, ptr, sizeof(r));
-#else
-    __builtin_memcpy(&r, ptr, sizeof(r));
-#endif
+    sys_memcpy(&r, ptr, sizeof(r));
     return r;
 }
 
 static inline void stq_he_p(void *ptr, uint64_t v)
 {
-#ifdef _MSC_VER
-    memcpy(ptr, &v, sizeof(v));
-#else
-    __builtin_memcpy(ptr, &v, sizeof(v));
-#endif
+    sys_memcpy(ptr, &v, sizeof(v));
 }
 
 static inline int lduw_le_p(const void *ptr)

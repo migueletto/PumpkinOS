@@ -17,6 +17,7 @@
  * License along with this library; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "sys.h"
 #include "qemu/osdep.h"
 #include "qemu-common.h"
 #include "exec/cpu-defs.h"
@@ -136,7 +137,7 @@ static uint32_t phys_map_node_alloc(PhysPageMap *map, bool leaf)
     e.skip = leaf ? 0 : 1;
     e.ptr = leaf ? PHYS_SECTION_UNASSIGNED : PHYS_MAP_NODE_NIL;
     for (i = 0; i < P_L2_SIZE; ++i) {
-        memcpy(&p[i], &e, sizeof(e));
+        sys_memcpy(&p[i], &e, sizeof(e));
     }
     return ret;
 }
@@ -1594,7 +1595,7 @@ static MemTxResult flatview_write_continue(struct uc_struct *uc, FlatView *fv, h
         } else {
             /* RAM case */
             ram_ptr = qemu_ram_ptr_length(fv->root->uc, mr->ram_block, addr1, &l, false);
-            memcpy(ram_ptr, buf, l);
+            sys_memcpy(ram_ptr, buf, l);
         }
 
         if (release_lock) {
@@ -1656,7 +1657,7 @@ MemTxResult flatview_read_continue(struct uc_struct *uc, FlatView *fv, hwaddr ad
         } else {
             /* RAM case */
             ram_ptr = qemu_ram_ptr_length(fv->root->uc, mr->ram_block, addr1, &l, false);
-            memcpy(buf, ram_ptr, l);
+            sys_memcpy(buf, ram_ptr, l);
         }
 
         if (release_lock) {
@@ -1772,7 +1773,7 @@ static inline MemTxResult address_space_write_rom_internal(AddressSpace *as,
             ram_ptr = qemu_map_ram_ptr(as->uc, mr->ram_block, addr1);
             switch (type) {
             case WRITE_DATA:
-                memcpy(ram_ptr, buf, l);
+                sys_memcpy(ram_ptr, buf, l);
                 break;
             case FLUSH_CACHE:
                 flush_icache_range((uintptr_t)ram_ptr, (uintptr_t)ram_ptr + l);

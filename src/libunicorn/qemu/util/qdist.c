@@ -6,13 +6,9 @@
  * License: GNU GPL, version 2 or later.
  *   See the COPYING file in the top-level directory.
  */
+#include "sys.h"
 #include "qemu/osdep.h"
 #include "qemu/qdist.h"
-
-#include <math.h>
-#ifndef NAN
-#define NAN (0.0 / 0.0)
-#endif
 
 #define QDIST_EMPTY_STR "(empty)"
 
@@ -119,7 +115,7 @@ void qdist_bin__internal(struct qdist *to, const struct qdist *from, size_t n)
         /* they're equally spaced, so copy the dist and bail out */
         to->entries = g_renew(struct qdist_entry, to->entries, n);
         to->n = from->n;
-        memcpy(to->entries, from->entries, sizeof(*to->entries) * to->n);
+        sys_memcpy(to->entries, from->entries, sizeof(*to->entries) * to->n);
         return;
     }
 

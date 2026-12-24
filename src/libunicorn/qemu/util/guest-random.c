@@ -9,44 +9,21 @@
  * any later version.
  */
 
+#include "sys.h"
 #include "qemu/osdep.h"
 #include "qemu/cutils.h"
-//#include "qapi/error.h"
 #include "qemu/guest-random.h"
 #include "crypto/random.h"
-//#include "sysemu/replay.h"
-#include <stdlib.h>
-#include <string.h>
-#include <stdint.h>
 
-#ifndef _MSC_VER
-static __thread GRand *thread_rand;
-#else
+//#ifndef _MSC_VER
+//static __thread GRand *thread_rand;
+//#else
 static bool initialized = false;
-#endif
+//#endif
 static bool deterministic = true;
 
 static int glib_random_bytes(void *buf, size_t len)
 {
-#ifndef _MSC_VER
-    GRand *rand = thread_rand;
-    size_t i;
-    uint32_t x;
-
-    if (unlikely(rand == NULL)) {
-        /* Thread not initialized for a cpu, or main w/o -seed.  */
-        thread_rand = rand = g_rand_new();
-    }
-
-    for (i = 0; i + 4 <= len; i += 4) {
-        x = g_rand_int(rand);
-        __builtin_memcpy(buf + i, &x, 4);
-    }
-    if (i < len) {
-        x = g_rand_int(rand);
-        __builtin_memcpy(buf + i, &x, i - len);
-    }
-#else
     uint32_t x;
     size_t i;
 
@@ -59,14 +36,13 @@ static int glib_random_bytes(void *buf, size_t len)
 
         for (i = 0; i + 4 <= len; i += 4) {
             x = rand();
-            memcpy(((uint8_t*)buf) + i, &x, 4);
+            sys_memcpy(((uint8_t*)buf) + i, &x, 4);
         }
         if (i < len) {
             x = rand();
-            memcpy(((uint8_t*)buf) + i, &x, i - len);
+            sys_memcpy(((uint8_t*)buf) + i, &x, i - len);
         }
     }
-#endif
     return 0;
 }
 
@@ -92,6 +68,7 @@ uint64_t qemu_guest_random_seed_thread_part1(void)
 
 void qemu_guest_random_seed_thread_part2(uint64_t seed)
 {
+#if 0
 #ifndef _MSC_VER
     g_assert(thread_rand == NULL);
     if (deterministic) {
@@ -99,6 +76,7 @@ void qemu_guest_random_seed_thread_part2(uint64_t seed)
             g_rand_new_with_seed_array((const guint32 *)&seed,
                                        sizeof(seed) / sizeof(guint32));
     }
+#endif
 #endif
 }
 

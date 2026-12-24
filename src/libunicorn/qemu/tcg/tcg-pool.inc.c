@@ -144,7 +144,7 @@ static int tcg_out_pool_finalize(TCGContext *s)
             if (unlikely(a > (char *)s->code_gen_highwater)) {
                 return -1;
             }
-            memcpy(a, p->data, size);
+            sys_memcpy(a, p->data, size);
             a += size;
             l = p;
         }

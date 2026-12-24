@@ -2,31 +2,10 @@
 /* By Nguyen Anh Quynh <aquynh@gmail.com>, 2015 */
 /* Modified for Unicorn Engine by Chen Huitao<chenhuitao@hfmrit.com>, 2020 */
 
+#include "sys.h"
 #include "unicorn/unicorn.h"
-#if defined(UNICORN_HAS_OSXKERNEL)
-#include <libkern/libkern.h>
-#else
-#include <stddef.h>
-#include <stdio.h>
-#include <stdlib.h>
-#endif
-
-#include <time.h> // nanosleep
-#include <string.h>
-
 #include "uc_priv.h"
-
-// target specific headers
-//#include "qemu/target/m68k/unicorn.h"
-//#include "qemu/target/i386/unicorn.h"
 #include "qemu/target/arm/unicorn.h"
-//#include "qemu/target/mips/unicorn.h"
-//#include "qemu/target/sparc/unicorn.h"
-//#include "qemu/target/ppc/unicorn.h"
-//#include "qemu/target/riscv/unicorn.h"
-//#include "qemu/target/s390x/unicorn.h"
-//#include "qemu/target/tricore/unicorn.h"
-
 #include "qemu/include/tcg/tcg-apple-jit.h"
 #include "qemu/include/qemu/queue.h"
 #include "qemu-common.h"
@@ -312,7 +291,7 @@ uc_err uc_open(uc_arch arch, uc_mode mode, uc_engine **result)
     struct uc_struct *uc;
 
     if (arch < UC_ARCH_MAX) {
-        uc = calloc(1, sizeof(*uc));
+        uc = sys_calloc(1, sizeof(*uc));
         if (!uc) {
             // memory insufficient
             return UC_ERR_NOMEM;
@@ -500,7 +479,7 @@ uc_err uc_close(uc_engine *uc)
     MemoryRegion *mr;
 
     if (!uc->init_done) {
-        free(uc);
+        sys_free(uc);
         return UC_ERR_OK;
     }
 
@@ -568,8 +547,8 @@ uc_err uc_close(uc_engine *uc)
     g_tree_destroy(uc->ctl_exits);
 
     // finally, free uc itself.
-    memset(uc, 0, sizeof(*uc));
-    free(uc);
+    sys_memset(uc, 0, sizeof(*uc));
+    sys_free(uc);
 
     return UC_ERR_OK;
 }
@@ -1501,7 +1480,7 @@ static bool split_mmio_region(struct uc_struct *uc, MemoryRegion *mr,
     begin = mr->addr;
     end = mr->end;
 
-    memcpy(&backup, mr->opaque, sizeof(mmio_cbs));
+    sys_memcpy(&backup, mr->opaque, sizeof(mmio_cbs));
 
     /* overlapping cases
      *               |------mr------|
@@ -1919,7 +1898,7 @@ uc_err uc_hook_add(uc_engine *uc, uc_hook *hh, int type, void *callback,
 
     UC_INIT(uc);
 
-    struct hook *hook = calloc(1, sizeof(struct hook));
+    struct hook *hook = sys_calloc(1, sizeof(struct hook));
     if (hook == NULL) {
         restore_jit_state(uc);
         return UC_ERR_NOMEM;
@@ -2311,7 +2290,7 @@ uc_err uc_context_save(uc_engine *uc, uc_context *context)
 
     if (uc->context_content & UC_CTL_CONTEXT_CPU) {
         if (!uc->context_save) {
-            memcpy(context->data, uc->cpu->env_ptr, context->context_size);
+            sys_memcpy(context->data, uc->cpu->env_ptr, context->context_size);
             restore_jit_state(uc);
             return UC_ERR_OK;
         } else {
@@ -2588,7 +2567,7 @@ uc_err uc_context_restore(uc_engine *uc, uc_context *context)
 
     if (uc->context_content & UC_CTL_CONTEXT_CPU) {
         if (!uc->context_restore) {
-            memcpy(uc->cpu->env_ptr, context->data, context->context_size);
+            sys_memcpy(uc->cpu->env_ptr, context->data, context->context_size);
             restore_jit_state(uc);
             return UC_ERR_OK;
         } else {

@@ -17,6 +17,7 @@
  * License along with this library; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "sys.h"
 #include "qemu/osdep.h"
 #include "cpu.h"
 #include "exec/exec-all.h"
@@ -180,7 +181,7 @@ static void tlb_mmu_resize_locked(struct uc_struct *uc, CPUTLBDesc *desc, CPUTLB
     fast->table = g_try_new(CPUTLBEntry, new_size);
     desc->iotlb = g_try_new(CPUIOTLBEntry, new_size);
     if (desc->iotlb) {
-        memset(desc->iotlb, 0, sizeof(CPUIOTLBEntry) * new_size);
+        sys_memset(desc->iotlb, 0, sizeof(CPUIOTLBEntry) * new_size);
     }
 
     /*
@@ -213,8 +214,8 @@ static void tlb_mmu_flush_locked(CPUTLBDesc *desc, CPUTLBDescFast *fast)
     desc->large_page_addr = -1;
     desc->large_page_mask = -1;
     desc->vindex = 0;
-    memset(fast->table, -1, sizeof_tlb(fast));
-    memset(desc->vtable, -1, sizeof(desc->vtable));
+    sys_memset(fast->table, -1, sizeof_tlb(fast));
+    sys_memset(desc->vtable, -1, sizeof(desc->vtable));
 }
 
 static void tlb_flush_one_mmuidx_locked(CPUArchState *env, int mmu_idx,
@@ -376,7 +377,7 @@ static inline bool tlb_flush_entry_locked(struct uc_struct *uc, CPUTLBEntry *tlb
                                           target_ulong page)
 {
     if (tlb_hit_page_anyprot(uc, tlb_entry, page)) {
-        memset(tlb_entry, -1, sizeof(*tlb_entry));
+        sys_memset(tlb_entry, -1, sizeof(*tlb_entry));
         return true;
     }
     return false;

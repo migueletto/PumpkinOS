@@ -18,6 +18,7 @@
  * <http://www.gnu.org/licenses/gpl-2.0.html>
  */
 
+#include "sys.h"
 #include "cpu.h"
 #include "internals.h"
 #include "exec/exec-all.h"
@@ -156,7 +157,7 @@ static void arm_cpu_reset(CPUState *dev)
 
     acc->parent_reset(dev);
 
-    memset(env, 0, offsetof(CPUARMState, end_reset_fields));
+    sys_memset(env, 0, offsetof(CPUARMState, end_reset_fields));
 
     g_hash_table_foreach(cpu->cp_regs, cp_reg_reset, cpu);
     g_hash_table_foreach(cpu->cp_regs, cp_reg_check_reset, cpu);
@@ -302,26 +303,26 @@ static void arm_cpu_reset(CPUState *dev)
     if (arm_feature(env, ARM_FEATURE_PMSA)) {
         if (cpu->pmsav7_dregion > 0) {
             if (arm_feature(env, ARM_FEATURE_V8)) {
-                memset(env->pmsav8.rbar[M_REG_NS], 0,
+                sys_memset(env->pmsav8.rbar[M_REG_NS], 0,
                        sizeof(*env->pmsav8.rbar[M_REG_NS])
                        * cpu->pmsav7_dregion);
-                memset(env->pmsav8.rlar[M_REG_NS], 0,
+                sys_memset(env->pmsav8.rlar[M_REG_NS], 0,
                        sizeof(*env->pmsav8.rlar[M_REG_NS])
                        * cpu->pmsav7_dregion);
                 if (arm_feature(env, ARM_FEATURE_M_SECURITY)) {
-                    memset(env->pmsav8.rbar[M_REG_S], 0,
+                    sys_memset(env->pmsav8.rbar[M_REG_S], 0,
                            sizeof(*env->pmsav8.rbar[M_REG_S])
                            * cpu->pmsav7_dregion);
-                    memset(env->pmsav8.rlar[M_REG_S], 0,
+                    sys_memset(env->pmsav8.rlar[M_REG_S], 0,
                            sizeof(*env->pmsav8.rlar[M_REG_S])
                            * cpu->pmsav7_dregion);
                 }
             } else if (arm_feature(env, ARM_FEATURE_V7)) {
-                memset(env->pmsav7.drbar, 0,
+                sys_memset(env->pmsav7.drbar, 0,
                        sizeof(*env->pmsav7.drbar) * cpu->pmsav7_dregion);
-                memset(env->pmsav7.drsr, 0,
+                sys_memset(env->pmsav7.drsr, 0,
                        sizeof(*env->pmsav7.drsr) * cpu->pmsav7_dregion);
-                memset(env->pmsav7.dracr, 0,
+                sys_memset(env->pmsav7.dracr, 0,
                        sizeof(*env->pmsav7.dracr) * cpu->pmsav7_dregion);
             }
         }
@@ -335,8 +336,8 @@ static void arm_cpu_reset(CPUState *dev)
 
     if (arm_feature(env, ARM_FEATURE_M_SECURITY)) {
         if (cpu->sau_sregion > 0) {
-            memset(env->sau.rbar, 0, sizeof(*env->sau.rbar) * cpu->sau_sregion);
-            memset(env->sau.rlar, 0, sizeof(*env->sau.rlar) * cpu->sau_sregion);
+            sys_memset(env->sau.rbar, 0, sizeof(*env->sau.rbar) * cpu->sau_sregion);
+            sys_memset(env->sau.rlar, 0, sizeof(*env->sau.rlar) * cpu->sau_sregion);
         }
         env->sau.rnr = 0;
         /* SAU_CTRL reset value is IMPDEF; we choose 0, which is what
@@ -2107,7 +2108,7 @@ ARMCPU *cpu_arm_init(struct uc_struct *uc)
     if (cpu == NULL) {
         return NULL;
     }
-    memset((void*)cpu, 0, sizeof(*cpu));
+    sys_memset((void*)cpu, 0, sizeof(*cpu));
 
 #if !defined(TARGET_AARCH64)
     if (uc->mode & UC_MODE_MCLASS) {

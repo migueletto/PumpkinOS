@@ -1,6 +1,9 @@
 #ifndef QEMU_LOG_H
 #define QEMU_LOG_H
 
+#include "sys.h"
+#include "debug.h"
+
 #define CPU_LOG_TB_OUT_ASM (1 << 0)
 #define CPU_LOG_TB_IN_ASM  (1 << 1)
 #define CPU_LOG_TB_OP      (1 << 2)
@@ -42,6 +45,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 
+#if 0
 /**
  * Reads the @p env_name and tries to parse the value into an uint32_t.
  * @param env_name The environment variable name to parse.
@@ -49,10 +53,10 @@
  ** 0 in case if the value can not be parsed (or is 0).
  ** ULONG_MAX if the value is bigger than an uint32_t.
  */
-static inline uint32_t read_and_parse_env(const char* env_name)
+static inline uint32_t read_and_parse_env(char* env_name)
 {
     uint32_t data = 0;
-    const char* env_data = getenv(env_name);
+    char* env_data = getenv(env_name);
 
     if (env_data != NULL) {
         char buffer[11] = {0}; // 0xFFFF'FFFF\0
@@ -62,13 +66,15 @@ static inline uint32_t read_and_parse_env(const char* env_name)
 
     return data;
 }
+#endif
 
 /**
  * Gets the log level by reading it once.
  * @return The log level.
  */
-static inline uint32_t get_log_level()
+static inline uint32_t get_log_level(void)
 {
+/*
     static uint64_t log_level = UINT64_MAX;
 
     if (log_level == UINT64_MAX) {
@@ -76,13 +82,16 @@ static inline uint32_t get_log_level()
     }
 
     return (uint32_t)log_level;
+*/
+  return debug_getsyslevel("Unicorn") == DEBUG_TRACE ? 0xFFFFFFFF : 0;
 }
 
+#if 0
 /**
  * Gets the log detail level by reading it once.
  * @return The detail log level.
  */
-static inline uint32_t get_log_detail_level()
+static inline uint32_t get_log_detail_level(void)
 {
     static uint64_t log_detail_level = UINT64_MAX;
 
@@ -92,6 +101,7 @@ static inline uint32_t get_log_detail_level()
 
     return (uint32_t)log_detail_level;
 }
+#endif
 
 /**
  * Checks if the @p log_level is active.
@@ -100,8 +110,8 @@ static inline uint32_t get_log_detail_level()
  */
 static inline bool is_log_level_active(uint32_t log_level)
 {
-    const uint32_t active_log_level = get_log_level();
-    const bool is_active = (active_log_level & log_level) == log_level;
+    uint32_t active_log_level = get_log_level();
+    bool is_active = (active_log_level & log_level) == log_level;
 
     return is_active;
 }
@@ -110,13 +120,14 @@ static inline bool is_log_level_active(uint32_t log_level)
  * Checks if the logging is enabled.
  * @return True if enabled, else false.
  */
-static inline bool is_logging_enabled()
+static inline bool is_logging_enabled(void)
 {
-    const bool log_level = get_log_level();
+    bool log_level = get_log_level();
 
     return log_level != 0;
 }
 
+#if 0
 /**
  * Gets the filename of the caller on given @p detail_level.
  * @param filename The filename to process on.
@@ -126,16 +137,16 @@ static inline bool is_logging_enabled()
  ** 2: Returns just the filename (to shorten the log).
  * @return always an valid null-terminated string. Do NOT free it.
  */
-static inline const char* const get_detailed_filename(const char* filename,
+static inline char* get_detailed_filename(char* filename,
     int detail_level)
 {
     filename = (filename != NULL) ? filename : "";
-    const char* resulting_filename = filename;
+    char* resulting_filename = filename;
 
 #if (defined(WIN32) || defined(WIN64) || defined(_WIN32) || defined(_WIN64))
-    const char path_separator = '\\';
+    char path_separator = '\\';
 #else
-    const char path_separator = '/';
+    char path_separator = '/';
 #endif
 
     switch (detail_level) {
@@ -161,6 +172,7 @@ static inline const char* const get_detailed_filename(const char* filename,
 
     return resulting_filename;
 }
+#endif
 
 /**
  * Prints the formatted log message with details if enabled.
@@ -170,24 +182,16 @@ static inline const char* const get_detailed_filename(const char* filename,
  * @param fmt Printf-style format string.
  * @param args optional arguments for the format string.
  */
-static inline void print_log(uint32_t mask, const char* filename, uint32_t line, const char* fmt, ...)
+static inline void print_log(uint32_t mask, const char *func, const char* filename, uint32_t line, char* fmt, ...)
 {
+    sys_va_list argptr;
+
     if ((mask & get_log_level()) == 0) {
         return;
     }
-
-    const uint32_t log_detail_level = get_log_detail_level();
-
-    if (log_detail_level > 0) {
-        const char* detailed_filename = get_detailed_filename(filename, log_detail_level);
-        printf("[%s:%u] ", detailed_filename, line);
-    }
-
-    va_list argptr;
-
-    va_start(argptr, fmt);
-    vfprintf(stdout, fmt, argptr);
-    va_end(argptr);
+    sys_va_start(argptr, fmt);
+    debugva_full(filename, func, line, DEBUG_TRACE, "Unicorn", fmt, argptr);
+    sys_va_end(argptr);
 }
 
 /**
@@ -196,10 +200,7 @@ static inline void print_log(uint32_t mask, const char* filename, uint32_t line,
  * @param fmt Printf-style format string.
  * @param args optional arguments for the format string.
  */
-#define LOG_MESSAGE(mask, fmt, ...) \
-    do { \
-        print_log(mask, __FILE__, __LINE__, fmt, ## __VA_ARGS__); \
-    } while (0)
+#define LOG_MESSAGE(mask, fmt, ...) print_log(mask, __FILE__, __FUNCTION__, __LINE__, fmt, ## __VA_ARGS__)
 #else
 #define LOG_MESSAGE(mask, fmt, ...)
 

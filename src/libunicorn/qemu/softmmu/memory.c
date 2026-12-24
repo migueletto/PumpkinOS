@@ -13,6 +13,7 @@
  * GNU GPL, version 2 or (at your option) any later version.
  */
 
+#include "sys.h"
 #include "qemu/osdep.h"
 #include "cpu.h"
 #include "exec/memory.h"
@@ -116,7 +117,7 @@ MemoryRegion *memory_cow(struct uc_struct *uc, MemoryRegion *current, hwaddr beg
         return NULL;
     }
 
-    memcpy(ramblock_ptr(ram->ram_block, 0), ramblock_ptr(current->ram_block, current_offset), size);
+    sys_memcpy(ramblock_ptr(ram->ram_block, 0), ramblock_ptr(current->ram_block, current_offset), size);
     memory_region_add_subregion_overlap(current->container, offset, ram, uc->snapshot_level);
 
     if (uc->cpu) {
@@ -169,7 +170,7 @@ MemoryRegion *memory_map_io(struct uc_struct *uc, ram_addr_t begin, size_t size,
     opaques->user_data_read = user_data_read;
     opaques->user_data_write = user_data_write;
 
-    memset(ops, 0, sizeof(*ops));
+    sys_memset(ops, 0, sizeof(*ops));
 
     ops->read = mmio_read_wrapper;
     ops->read_with_attrs = NULL;
@@ -936,7 +937,7 @@ bool flatview_copy(struct uc_struct *uc, FlatView *dst, FlatView *src, bool upda
         }
         dst->nr_allocated = src->nr_allocated;
     }
-    memcpy(dst->ranges, src->ranges, src->nr*sizeof(*dst->ranges));
+    sys_memcpy(dst->ranges, src->ranges, src->nr*sizeof(*dst->ranges));
     dst->nr = src->nr;
     if (!update_dispatcher) {
         return true;
@@ -1102,7 +1103,7 @@ void memory_region_init(struct uc_struct *uc,
                         MemoryRegion *mr,
                         uint64_t size)
 {
-    memset(mr, 0, sizeof(*mr));
+    sys_memset(mr, 0, sizeof(*mr));
     mr->uc = uc;
     /* memory_region_initfn */
     mr->ops = &unassigned_mem_ops;

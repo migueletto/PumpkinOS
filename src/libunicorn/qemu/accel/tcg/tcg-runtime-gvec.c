@@ -17,6 +17,7 @@
  * License along with this library; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "sys.h"
 #include "qemu/osdep.h"
 #include "qemu/host-utils.h"
 #include "cpu.h"
@@ -404,7 +405,7 @@ void HELPER(gvec_mov)(void *d, void *a, uint32_t desc)
 {
     intptr_t oprsz = simd_oprsz(desc);
 
-    memcpy(d, a, oprsz);
+    sys_memcpy(d, a, oprsz);
     clear_high(d, oprsz, desc);
 }
 

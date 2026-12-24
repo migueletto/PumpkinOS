@@ -65,6 +65,7 @@
  *   + Corbet, "Relativistic hash tables, part 1: Algorithms", @ lwn.net, 2014.
  *     https://lwn.net/Articles/612021/
  */
+#include "sys.h"
 #include "qemu/osdep.h"
 #include "qemu/qht.h"
 #include "qemu/atomic.h"
@@ -156,7 +157,7 @@ static inline size_t qht_elems_to_buckets(size_t n_elems)
 
 static inline void qht_head_init(struct qht_bucket *b)
 {
-    memset(b, 0, sizeof(*b));
+    sys_memset(b, 0, sizeof(*b));
 }
 
 static inline
@@ -269,7 +270,7 @@ void qht_init(struct qht *ht, qht_cmp_func_t cmp, size_t n_elems,
 void qht_destroy(struct qht *ht)
 {
     qht_map_destroy(ht->map);
-    memset(ht, 0, sizeof(*ht));
+    sys_memset(ht, 0, sizeof(*ht));
 }
 
 static void qht_bucket_reset__locked(struct qht_bucket *head)
@@ -407,7 +408,7 @@ static void *qht_insert__locked(struct uc_struct *uc, const struct qht *ht, stru
     } while (b);
 
     b = qemu_memalign(QHT_BUCKET_ALIGN, sizeof(*b));
-    memset(b, 0, sizeof(*b));
+    sys_memset(b, 0, sizeof(*b));
     new = b;
     i = 0;
     map->n_added_buckets++;

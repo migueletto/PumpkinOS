@@ -1495,7 +1495,7 @@ static void tcg_out_setcond2(TCGContext *s, const TCGArg *args,
     TCGArg new_args[6];
     TCGLabel *label_true, *label_over;
 
-    memcpy(new_args, args+1, 5*sizeof(TCGArg));
+    sys_memcpy(new_args, args+1, 5*sizeof(TCGArg));
 
     if (args[0] == args[1] || args[0] == args[2]
         || (!const_args[3] && args[0] == args[3])
@@ -3718,7 +3718,7 @@ static void tcg_target_qemu_prologue(TCGContext *s)
 
 static void tcg_out_nop_fill(tcg_insn_unit *p, int count)
 {
-    memset(p, 0x90, count);
+    sys_memset(p, 0x90, count);
 }
 
 static void tcg_target_init(TCGContext *s)

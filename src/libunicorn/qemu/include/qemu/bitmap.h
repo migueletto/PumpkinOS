@@ -13,6 +13,7 @@
 #define BITMAP_H
 
 
+#include "sys.h"
 #include "qemu/bitops.h"
 
 /*
@@ -111,7 +112,7 @@ static inline void bitmap_zero(unsigned long *dst, long nbits)
         *dst = 0UL;
     } else {
         long len = BITS_TO_LONGS(nbits) * sizeof(unsigned long);
-        memset(dst, 0, len);
+        sys_memset(dst, 0, len);
     }
 }
 
@@ -120,7 +121,7 @@ static inline void bitmap_fill(unsigned long *dst, long nbits)
     size_t nlongs = BITS_TO_LONGS(nbits);
     if (!small_nbits(nbits)) {
         long len = (nlongs - 1) * sizeof(unsigned long);
-        memset(dst, 0xff,  len);
+        sys_memset(dst, 0xff,  len);
     }
     dst[nlongs - 1] = BITMAP_LAST_WORD_MASK(nbits);
 }
@@ -132,7 +133,7 @@ static inline void bitmap_copy(unsigned long *dst, const unsigned long *src,
         *dst = *src;
     } else {
         long len = BITS_TO_LONGS(nbits) * sizeof(unsigned long);
-        memcpy(dst, src, len);
+        sys_memcpy(dst, src, len);
     }
 }
 

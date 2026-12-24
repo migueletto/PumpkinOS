@@ -16,8 +16,7 @@
  */
 /* MT safe */
 
-#include <string.h>
-
+#include "sys.h"
 #include "gtypes.h"
 #include "gslice.h"
 #include "gmem.h"               /* gslice.h */
@@ -64,7 +63,7 @@ gpointer g_slice_alloc0 (gsize mem_size)
 {
     gpointer mem = g_slice_alloc (mem_size);
     if (mem)
-        memset (mem, 0, mem_size);
+        sys_memset (mem, 0, mem_size);
     return mem;
 }
 

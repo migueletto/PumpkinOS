@@ -28,9 +28,7 @@
 
 //#include "config.h"
 
-#include <string.h>
-#include <stdlib.h>
-
+#include "sys.h"
 #include "glib_compat.h"
 
 #define g_mem_gc_friendly FALSE
@@ -125,7 +123,7 @@ struct _GRealArray
 #define g_array_elt_len(array,i) ((array)->elt_size * (i))
 #define g_array_elt_pos(array,i) ((array)->data + g_array_elt_len((array),(i)))
 #define g_array_elt_zero(array, pos, len)                               \
-    (memset (g_array_elt_pos ((array), pos), 0,  g_array_elt_len ((array), len)))
+    (sys_memset (g_array_elt_pos ((array), pos), 0,  g_array_elt_len ((array), len)))
 #define g_array_zero_terminate(array) G_STMT_START{                     \
     if ((array)->zero_terminated)                                         \
     g_array_elt_zero ((array), (array)->len, 1);                        \
@@ -407,7 +405,7 @@ GArray* g_array_append_vals (GArray *farray, gconstpointer data, guint len)
 
     g_array_maybe_expand (array, len);
 
-    memcpy (g_array_elt_pos (array, array->len), data, 
+    sys_memcpy (g_array_elt_pos (array, array->len), data, 
             g_array_elt_len (array, len));
 
     array->len += len;
@@ -463,10 +461,10 @@ GArray* g_array_prepend_vals (GArray *farray, gconstpointer  data, guint len)
 
     g_array_maybe_expand (array, len);
 
-    memmove (g_array_elt_pos (array, len), g_array_elt_pos (array, 0),
+    sys_memmove (g_array_elt_pos (array, len), g_array_elt_pos (array, 0),
             g_array_elt_len (array, array->len));
 
-    memcpy (g_array_elt_pos (array, 0), data, g_array_elt_len (array, len));
+    sys_memcpy (g_array_elt_pos (array, 0), data, g_array_elt_len (array, len));
 
     array->len += len;
 
@@ -530,11 +528,11 @@ GArray* g_array_insert_vals (GArray        *farray,
 
     g_array_maybe_expand (array, len);
 
-    memmove (g_array_elt_pos (array, len + index_),
+    sys_memmove (g_array_elt_pos (array, len + index_),
             g_array_elt_pos (array, index_),
             g_array_elt_len (array, array->len - index_));
 
-    memcpy (g_array_elt_pos (array, index_), data, g_array_elt_len (array, len));
+    sys_memcpy (g_array_elt_pos (array, index_), data, g_array_elt_len (array, len));
 
     array->len += len;
 
@@ -600,7 +598,7 @@ GArray* g_array_remove_index (GArray *farray,
         array->clear_func (g_array_elt_pos (array, index_));
 
     if (index_ != array->len - 1)
-        memmove (g_array_elt_pos (array, index_),
+        sys_memmove (g_array_elt_pos (array, index_),
                 g_array_elt_pos (array, index_ + 1),
                 g_array_elt_len (array, array->len - index_ - 1));
 
@@ -639,7 +637,7 @@ GArray* g_array_remove_index_fast (GArray *farray,
         array->clear_func (g_array_elt_pos (array, index_));
 
     if (index_ != array->len - 1)
-        memcpy (g_array_elt_pos (array, index_),
+        sys_memcpy (g_array_elt_pos (array, index_),
                 g_array_elt_pos (array, array->len - 1),
                 g_array_elt_len (array, 1));
 
@@ -685,7 +683,7 @@ GArray* g_array_remove_range (GArray *farray,
     }
 
     if (index_ + length != array->len)
-        memmove (g_array_elt_pos (array, index_),
+        sys_memmove (g_array_elt_pos (array, index_),
                 g_array_elt_pos (array, index_ + length),
                 (array->len - (index_ + length)) * array->elt_size);
 
@@ -738,7 +736,7 @@ static void g_array_maybe_expand (GRealArray *array, guint len)
         array->data = g_realloc (array->data, want_alloc);
 
         if (g_mem_gc_friendly)
-            memset (array->data + array->alloc, 0, want_alloc - array->alloc);
+            sys_memset (array->data + array->alloc, 0, want_alloc - array->alloc);
 
         array->alloc = want_alloc;
     }
@@ -950,7 +948,7 @@ GPtrArray *g_ptr_array_copy (GPtrArray *array, GCopyFunc func, gpointer user_dat
     }
     else if (array->len > 0)
     {
-        memcpy (new_array->pdata, array->pdata,
+        sys_memcpy (new_array->pdata, array->pdata,
                 array->len * sizeof (*array->pdata));
     }
 
@@ -1012,7 +1010,7 @@ GArray *g_array_copy (GArray *array)
                 rarray->elt_size, rarray->alloc / rarray->elt_size);
     new_rarray->len = rarray->len;
     if (rarray->len > 0)
-        memcpy (new_rarray->data, rarray->data, rarray->len * rarray->elt_size);
+        sys_memcpy (new_rarray->data, rarray->data, rarray->len * rarray->elt_size);
 
     g_array_zero_terminate (new_rarray);
 
@@ -1169,7 +1167,7 @@ static gpointer ptr_array_remove_index (GPtrArray *array,
         rarray->element_free_func (rarray->pdata[index_]);
 
     if (index_ != rarray->len - 1 && !fast)
-        memmove (rarray->pdata + index_, rarray->pdata + index_ + 1,
+        sys_memmove (rarray->pdata + index_, rarray->pdata + index_ + 1,
                 sizeof (gpointer) * (rarray->len - index_ - 1));
     else if (index_ != rarray->len - 1)
         rarray->pdata[index_] = rarray->pdata[rarray->len - 1];
@@ -1291,7 +1289,7 @@ GPtrArray* g_ptr_array_remove_range (GPtrArray *array, guint index_, guint lengt
 
     if (index_ + length != rarray->len)
     {
-        memmove (&rarray->pdata[index_],
+        sys_memmove (&rarray->pdata[index_],
                 &rarray->pdata[index_ + length],
                 (rarray->len - (index_ + length)) * sizeof (gpointer));
     }
@@ -1441,7 +1439,7 @@ void g_ptr_array_extend (GPtrArray  *array_to_extend,
     }
     else if (array->len > 0)
     {
-        memcpy (rarray_to_extend->pdata + rarray_to_extend->len, array->pdata,
+        sys_memcpy (rarray_to_extend->pdata + rarray_to_extend->len, array->pdata,
                 array->len * sizeof (*array->pdata));
     }
 
@@ -1473,7 +1471,7 @@ void g_ptr_array_insert (GPtrArray *array, gint index_, gpointer data)
         index_ = rarray->len;
 
     if ((guint) index_ < rarray->len)
-        memmove (&(rarray->pdata[index_ + 1]),
+        sys_memmove (&(rarray->pdata[index_ + 1]),
                 &(rarray->pdata[index_]),
                 (rarray->len - index_) * sizeof (gpointer));
 

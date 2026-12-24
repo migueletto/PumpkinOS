@@ -6,6 +6,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+#include "sys.h"
 #include "qemu/osdep.h"
 #include "qemu/units.h"
 #include "cpu.h"
@@ -3362,8 +3363,8 @@ static void pmsav7_rgnr_write(CPUARMState *env, const ARMCPRegInfo *ri,
 
     if (value >= nrgs) {
         qemu_log_mask(LOG_GUEST_ERROR,
-                      "PMSAv7 RGNR write >= # supported regions, %" PRIu32
-                      " > %" PRIu32 "\n", (uint32_t)value, nrgs);
+                      "PMSAv7 RGNR write >= # supported regions, %u"
+                      " > %u\n", (uint32_t)value, nrgs);
         return;
     }
 
@@ -5854,7 +5855,7 @@ void hw_watchpoint_update_all(ARMCPU *cpu)
      * avoid possible stale entries following migration load.
      */
     cpu_watchpoint_remove_all(CPU(cpu), BP_CPU);
-    memset(env->cpu_watchpoint, 0, sizeof(env->cpu_watchpoint));
+    sys_memset(env->cpu_watchpoint, 0, sizeof(env->cpu_watchpoint));
 
     for (i = 0; i < ARRAY_SIZE(cpu->env.cpu_watchpoint); i++) {
         hw_watchpoint_update(cpu, i);
@@ -5972,7 +5973,7 @@ void hw_breakpoint_update_all(ARMCPU *cpu)
      * avoid possible stale entries following migration load.
      */
     cpu_breakpoint_remove_all(CPU(cpu), BP_CPU);
-    memset(env->cpu_breakpoint, 0, sizeof(env->cpu_breakpoint));
+    sys_memset(env->cpu_breakpoint, 0, sizeof(env->cpu_breakpoint));
 
     for (i = 0; i < ARRAY_SIZE(cpu->env.cpu_breakpoint); i++) {
         hw_breakpoint_update(cpu, i);
@@ -8074,11 +8075,11 @@ static void switch_mode(CPUARMState *env, int mode)
         return;
 
     if (old_mode == ARM_CPU_MODE_FIQ) {
-        memcpy (env->fiq_regs, env->regs + 8, 5 * sizeof(uint32_t));
-        memcpy (env->regs + 8, env->usr_regs, 5 * sizeof(uint32_t));
+        sys_memcpy (env->fiq_regs, env->regs + 8, 5 * sizeof(uint32_t));
+        sys_memcpy (env->regs + 8, env->usr_regs, 5 * sizeof(uint32_t));
     } else if (mode == ARM_CPU_MODE_FIQ) {
-        memcpy (env->usr_regs, env->regs + 8, 5 * sizeof(uint32_t));
-        memcpy (env->regs + 8, env->fiq_regs, 5 * sizeof(uint32_t));
+        sys_memcpy (env->usr_regs, env->regs + 8, 5 * sizeof(uint32_t));
+        sys_memcpy (env->regs + 8, env->fiq_regs, 5 * sizeof(uint32_t));
     }
 
     i = bank_number(old_mode);
@@ -11913,7 +11914,7 @@ void aarch64_sve_narrow_vq(CPUARMState *env, unsigned vq)
 
     /* Zap the high bits of the zregs.  */
     for (i = 0; i < 32; i++) {
-        memset(&env->vfp.zregs[i].d[2 * vq], 0, 16 * (ARM_MAX_VQ - vq));
+        sys_memset(&env->vfp.zregs[i].d[2 * vq], 0, 16 * (ARM_MAX_VQ - vq));
     }
 
     /* Zap the high bits of the pregs and ffr.  */

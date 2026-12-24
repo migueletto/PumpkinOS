@@ -9,6 +9,7 @@
  * Version 2.
  */
 
+#include "sys.h"
 #include "qemu/osdep.h"
 #include "qemu/bitops.h"
 #include "qemu/bitmap.h"
@@ -389,7 +390,7 @@ static void bitmap_to_from_le(unsigned long *dst,
 # endif
     }
 #else
-    memcpy(dst, src, len * sizeof(unsigned long));
+    sys_memcpy(dst, src, len * sizeof(unsigned long));
 #endif
 }
 

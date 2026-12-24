@@ -2,6 +2,7 @@
 #ifndef UNICORN_COMMON_H
 #define UNICORN_COMMON_H
 
+#include "sys.h"
 #include "tcg/tcg.h"
 #include "qemu-common.h"
 #include "exec/memory.h"
@@ -59,7 +60,7 @@ static bool cpu_virtual_mem_read(struct uc_struct *uc, vaddr addr, uint32_t prot
     if (!hostptr) {
         return false;
     }
-    memcpy(buf, hostptr, len);
+    sys_memcpy(buf, hostptr, len);
     return true;
 }
 

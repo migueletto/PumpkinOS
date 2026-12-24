@@ -25,6 +25,7 @@
 /* define it to use liveness analysis (better code) */
 #define USE_TCG_OPTIMIZATIONS
 
+#include "sys.h"
 #include "qemu/osdep.h"
 
 /* Define to jump the ELF file used to communicate with GDB.  */
@@ -174,7 +175,7 @@ static QEMU_UNUSED_FUNC inline void tcg_out16(TCGContext *s, uint16_t v)
         *s->code_ptr++ = v;
     } else {
         tcg_insn_unit *p = s->code_ptr;
-        memcpy(p, &v, sizeof(v));
+        sys_memcpy(p, &v, sizeof(v));
         s->code_ptr = p + (2 / TCG_TARGET_INSN_UNIT_SIZE);
     }
 }
@@ -184,7 +185,7 @@ static QEMU_UNUSED_FUNC inline void tcg_patch16(tcg_insn_unit *p, uint16_t v)
     if (TCG_TARGET_INSN_UNIT_SIZE == 2) {
         *p = v;
     } else {
-        memcpy(p, &v, sizeof(v));
+        sys_memcpy(p, &v, sizeof(v));
     }
 }
 #endif
@@ -196,7 +197,7 @@ static  QEMU_UNUSED_FUNC inline void tcg_out32(TCGContext *s, uint32_t v)
         *s->code_ptr++ = v;
     } else {
         tcg_insn_unit *p = s->code_ptr;
-        memcpy(p, &v, sizeof(v));
+        sys_memcpy(p, &v, sizeof(v));
         s->code_ptr = p + (4 / TCG_TARGET_INSN_UNIT_SIZE);
     }
 }
@@ -206,7 +207,7 @@ static QEMU_UNUSED_FUNC inline void tcg_patch32(tcg_insn_unit *p, uint32_t v)
     if (TCG_TARGET_INSN_UNIT_SIZE == 4) {
         *p = v;
     } else {
-        memcpy(p, &v, sizeof(v));
+        sys_memcpy(p, &v, sizeof(v));
     }
 }
 #endif
@@ -218,7 +219,7 @@ static QEMU_UNUSED_FUNC inline void tcg_out64(TCGContext *s, uint64_t v)
         *s->code_ptr++ = v;
     } else {
         tcg_insn_unit *p = s->code_ptr;
-        memcpy(p, &v, sizeof(v));
+        sys_memcpy(p, &v, sizeof(v));
         s->code_ptr = p + (8 / TCG_TARGET_INSN_UNIT_SIZE);
     }
 }
@@ -228,7 +229,7 @@ static QEMU_UNUSED_FUNC inline void tcg_patch64(tcg_insn_unit *p, uint64_t v)
     if (TCG_TARGET_INSN_UNIT_SIZE == 8) {
         *p = v;
     } else {
-        memcpy(p, &v, sizeof(v));
+        sys_memcpy(p, &v, sizeof(v));
     }
 }
 #endif
@@ -257,7 +258,7 @@ TCGLabel *gen_new_label(TCGContext *s)
 {
     TCGLabel *l = tcg_malloc(s, sizeof(TCGLabel));
 
-    memset(l, 0, sizeof(TCGLabel));
+    sys_memset(l, 0, sizeof(TCGLabel));
     l->id = s->nb_labels++;
     QSIMPLEQ_INIT(&l->relocs);
 
@@ -728,12 +729,12 @@ void tcg_context_init(TCGContext *s)
     TCGTemp *ts;
     GHashTable *helper_table;
 
-    memset(s, 0, sizeof(*s));
+    sys_memset(s, 0, sizeof(*s));
     s->nb_globals = 0;
 
     // copy original tcg_op_defs_org for private usage
     s->tcg_op_defs = g_malloc0(sizeof(tcg_op_defs_org));
-    memcpy(s->tcg_op_defs, tcg_op_defs_org, sizeof(tcg_op_defs_org));
+    sys_memcpy(s->tcg_op_defs, tcg_op_defs_org, sizeof(tcg_op_defs_org));
 
     /* Count total number of arguments and allocate the corresponding
        space */
@@ -881,7 +882,7 @@ void tcg_func_start(TCGContext *s)
     s->nb_temps = s->nb_globals;
 
     /* No temps have been previously allocated for size or locality.  */
-    memset(s->free_temps, 0, sizeof(s->free_temps));
+    sys_memset(s->free_temps, 0, sizeof(s->free_temps));
 
     s->nb_ops = 0;
     s->nb_labels = 0;
@@ -900,7 +901,7 @@ static inline TCGTemp *tcg_temp_alloc(TCGContext *s)
 {
     int n = s->nb_temps++;
     tcg_debug_assert(n < TCG_MAX_TEMPS);
-    return memset(&s->temps[n], 0, sizeof(TCGTemp));
+    return sys_memset(&s->temps[n], 0, sizeof(TCGTemp));
 }
 
 static inline TCGTemp *tcg_global_alloc(TCGContext *s)
@@ -1617,7 +1618,7 @@ static void tcg_reg_alloc_start(TCGContext *s)
         ts->fixed_reg = 0;
     }
 
-    memset(s->reg_to_temp, 0, sizeof(s->reg_to_temp));
+    sys_memset(s->reg_to_temp, 0, sizeof(s->reg_to_temp));
 }
 
 /* Find helper name.  */
@@ -2123,7 +2124,7 @@ static TCGOp *tcg_op_alloc(TCGContext *s, TCGOpcode opc)
         op = QTAILQ_FIRST(&s->free_ops);
         QTAILQ_REMOVE(&s->free_ops, op, link);
     }
-    memset(op, 0, offsetof(TCGOp, link));
+    sys_memset(op, 0, offsetof(TCGOp, link));
     op->opc = opc;
     s->nb_ops++;
 
@@ -3385,7 +3386,7 @@ static void tcg_reg_alloc_op(TCGContext *s, const TCGOp *op)
     nb_iargs = def->nb_iargs;
 
     /* copy constants */
-    memcpy(new_args + nb_oargs + nb_iargs, 
+    sys_memcpy(new_args + nb_oargs + nb_iargs, 
            op->args + nb_oargs + nb_iargs,
            sizeof(TCGArg) * def->nb_cargs);
 
@@ -4089,7 +4090,7 @@ static void tcg_register_jit_int(TCGContext *s, void *buf_ptr, size_t buf_size,
     img->di.fn_high_pc = buf + buf_size;
 
     dfh = (DebugFrameHeader *)(img + 1);
-    memcpy(dfh, debug_frame, debug_frame_size);
+    sys_memcpy(dfh, debug_frame, debug_frame_size);
     dfh->fde.func_start = buf;
     dfh->fde.func_len = buf_size;
 
