@@ -25,6 +25,7 @@
 *.jar
 *.mod
 *.fo
+*.apk*
 *_serde.h
 *_serde.c
 trapArgs.c

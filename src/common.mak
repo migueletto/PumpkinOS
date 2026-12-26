@@ -151,8 +151,10 @@ SDK ?= $(HOME)/Android/Sdk
 NDK ?= $(SDK)/ndk/27.0.12077973
 GLUE_DIR := $(NDK)/sources/android/native_app_glue
 
+SYS_CPU=1
 SYS_OS=4
 SOEXT=.so
+OS=Android
 OSDEFS=-DSOEXT=\"$(SOEXT)\" -DANDROID -I$(GLUE_DIR)
 CC=$(NDK)/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android$(ANDROID_API)-clang
 SLIM=1

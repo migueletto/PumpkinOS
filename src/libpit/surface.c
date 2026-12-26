@@ -34,7 +34,7 @@
 #define STBI_NO_PIC
 #define STBI_NO_PNM
 #define STBI_NO_LINEAR
-#ifdef BAREMETAL
+#if defined(BAREMETAL) || defined(ANDROID)
 #define STBI_NO_THREAD_LOCALS
 #endif
 #include "stb_image.h"

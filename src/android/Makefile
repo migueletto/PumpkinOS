@@ -23,7 +23,8 @@ $(BUILD)/app.apk: $(BUILD)/unaligned.apk $(KEYSTORE)
 
 $(BUILD)/unaligned.apk: AndroidManifest.xml $(LIB_DIR)/libmain.so
 	@echo Building unaligned.apk
-	@$(AAPT2) link -I $(PLATFORM) --manifest AndroidManifest.xml -o $@
+	@$(AAPT2) compile --dir res/ -o $(BUILD)/res/
+	@$(AAPT2) link -I $(PLATFORM) --manifest AndroidManifest.xml $(BUILD)/res/*.flat -o $@
 	@cd $(BUILD)/apk && zip -q -0 -r ../unaligned.apk lib/
 
 $(KEYSTORE):
@@ -42,6 +43,10 @@ main.o: main.c
 android_native_app_glue.o: $(GLUE_DIR)/android_native_app_glue.c
 	@echo Compiling android_native_app_glue.c
 	@$(CC) $(CFLAGS) -c -o $@ $<
+
+run: $(BUILD)/app.apk
+	$(ADB) install -r $<
+	$(ADB) shell am start -n com.pumpkinos/android.app.NativeActivity
 
 clean:
 	@rm -f $(OBJS) $(LIB_DIR)/libmain.so $(BUILD)/app.apk $(BUILD)/aligned.apk $(BUILD)/unaligned.apk app.apk.idsig $(KEYSTORE)

@@ -447,6 +447,8 @@ static int fd_write(fd_t *f, uint8_t *buf, int n) {
 void sys_usleep(uint32_t us) {
 #if defined(BAREMETAL)
   baremetal_system(BAREMETAL_DELAY, us, 0);
+#elif defined(ANDROID)
+  usleep(us);
 #elif defined(WASM)
   usleep(us);
 #else
@@ -456,6 +458,8 @@ void sys_usleep(uint32_t us) {
 
 char *sys_getenv(char *name) {
 #if defined(BAREMETAL)
+  return NULL;
+#elif defined(ANDROID)
   return NULL;
 #elif defined(WASM)
   return NULL;
@@ -545,6 +549,8 @@ int sys_language(char *language, int len) {
 uint32_t sys_get_pid(void) {
 #if defined(BAREMETAL)
   return 0;
+#elif defined(ANDROID)
+  return 0;
 #elif defined(WASM)
   return 0;
 #else
@@ -554,6 +560,8 @@ uint32_t sys_get_pid(void) {
 
 uint32_t sys_get_tid(void) {
 #if defined(BAREMETAL)
+  return 0;
+#elif defined(ANDROID)
   return 0;
 #elif defined(WASM)
   return 0;
@@ -579,6 +587,8 @@ int sys_errno(void) {
   return err;
 #elif defined(BAREMETAL)
   return 0;
+#elif defined(ANDROID)
+  return 0;
 #elif defined(WASM)
   return 0;
 #else
@@ -588,6 +598,8 @@ int sys_errno(void) {
 
 void sys_strerror(int err, char *msg, int len) {
 #if defined(BAREMETAL)
+  msg[0] = 0;
+#elif defined(ANDROID)
   msg[0] = 0;
 #elif defined(WASM)
   msg[0] = 0;
@@ -976,6 +988,8 @@ int sys_fdisset(int n, sys_fdset_t *fds) {
 
 int sys_select_fds(int nfds, sys_fdset_t *readfds, sys_fdset_t *writefds, sys_fdset_t *exceptfds, sys_timeval_t *timeout) {
 #if defined(BAREMETAL)
+  return -1;
+#elif defined(ANDROID)
   return -1;
 #elif defined(WASM)
   return -1;
@@ -1559,6 +1573,8 @@ int sys_statfs(const char *pathname, sys_statfs_t *st) {
   }
 #elif defined(BAREMETAL)
   r = -1;
+#elif defined(ANDROID)
+  r = -1;
 #elif defined(WASM)
   r = -1;
 #elif defined(LINUX)
@@ -1705,6 +1721,8 @@ int sys_mkdir(const char *pathname) {
 int sys_serial_open(char *device, char *word, int baud) {
 #if defined(BAREMETAL)
   return -1;
+#elif defined(ANDROID)
+  return -1;
 #elif defined(WASM)
   return -1;
 #elif defined(WINDOWS)
@@ -1837,7 +1855,7 @@ int sys_serial_open(char *device, char *word, int baud) {
 }
 
 int sys_serial_baud(int serial, int baud) {
-#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM) || defined(ANDROID)
   debug(DEBUG_ERROR, "SYS", "sys_serial_baud not implemented");
   return -1;
 #else
@@ -1909,7 +1927,7 @@ int sys_serial_baud(int serial, int baud) {
 }
 
 int sys_serial_word(int serial, char *word) {
-#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM) || defined(ANDROID)
   debug(DEBUG_ERROR, "SYS", "sys_serial_word not implemented");
   return -1;
 #else
@@ -1973,7 +1991,7 @@ int sys_serial_word(int serial, char *word) {
 }
 
 void *sys_tty_raw(int fd) {
-#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM) || defined(ANDROID)
   return NULL;
 #else
   struct termios term;
@@ -1994,7 +2012,7 @@ void *sys_tty_raw(int fd) {
 }
 
 int sys_tty_restore(int fd, void *p) {
-#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM) || defined(ANDROID)
   return 0;
 #else
   int r = -1;
@@ -2009,7 +2027,7 @@ int sys_tty_restore(int fd, void *p) {
 }
 
 int sys_termsize(int fd, int *cols, int *rows) {
-#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM) || defined(ANDROID)
   return -1;
 #else
   struct winsize ws;
@@ -2027,7 +2045,7 @@ int sys_termsize(int fd, int *cols, int *rows) {
 #endif
 }
 
-#ifndef BAREMETAL
+#if !defined(BAREMETAL)
 int sys_rand(void) {
   return rand();
 }
@@ -2038,7 +2056,7 @@ void sys_srand(unsigned int seed) {
 #endif
 
 int sys_isatty(int fd) {
-#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM) || defined(ANDROID)
   return 0;
 #else
   return isatty(fd);
@@ -2046,7 +2064,7 @@ int sys_isatty(int fd) {
 }
 
 int sys_daemonize(void) {
-#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM) || defined(ANDROID)
   return -1;
 #else
   pid_t pid;
@@ -2417,7 +2435,7 @@ int sys_lib_close(void *lib) {
 }
 
 void sys_exit(int r) {
-#if !defined(BAREMETAL) && !defined(WASM)
+#if !defined(BAREMETAL) && !defined(WASM) || !defined(ANDROID)
   exit(r);
 #endif
 }
@@ -3377,7 +3395,7 @@ int sys_socket_shutdown(int sock, int dir) {
 }
 
 int sys_fork_exec(char *filename, char *argv[], int fd) {
-#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM) || defined(ANDROID)
   return -1;
 #else
   char *envp[] = { NULL };
@@ -3503,7 +3521,7 @@ int sys_sscanf(const char *str, const char *format, ...) {
 }
 
 sys_size_t sys_getpagesize(void) {
-#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM)
+#if defined(WINDOWS) || defined(BAREMETAL) || defined(WASM) || defined(ANDROID)
   return 4096; // XXX
 #else
   return sysconf(_SC_PAGE_SIZE);

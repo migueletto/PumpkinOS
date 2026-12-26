@@ -15,26 +15,12 @@
 #include "vfslocal.h"
 #include "debug.h"
 
-#define LOGI(...) ((void)__android_log_print(ANDROID_LOG_INFO, "PureC", __VA_ARGS__))
-
 static void callback(int pe, void *data);
 extern void malloc_init(void);
 extern int libos_app_init(int pe);
 extern int libos_start(int pe);
 
 static window_provider_t window_provider;
-
-struct texture_t {
-  int width, height;
-  uint8_t *buf;
-};
-
-typedef struct {
-  int encoding, width, height, spixel, last_key;
-  uint16_t x, y;
-  uint32_t buttons;
-  uint8_t *fb;
-} android_window_t;
 
 typedef struct {
   struct android_app *app;
@@ -43,6 +29,20 @@ typedef struct {
   EGLContext context;
   int active;
 } Engine;
+
+struct texture_t {
+  GLuint tex;
+  GLuint fbo;
+  int width, height;
+};
+
+typedef struct {
+  Engine *e;
+  int width, height, spixel;
+  int fb_width, fb_height;
+  uint16_t x, y;
+  uint32_t buttons;
+} android_window_t;
 
 static void init_egl(Engine *e) {
   const EGLint attribs[] = {
@@ -66,6 +66,7 @@ static void init_egl(Engine *e) {
   eglGetConfigAttrib(e->display, config, EGL_NATIVE_VISUAL_ID, &format);
   ANativeWindow_setBuffersGeometry(e->app->window, 0, 0, format);
   e->surface = eglCreateWindowSurface(e->display, config, e->app->window, NULL);
+  eglSurfaceAttrib(e->display, e->surface, EGL_SWAP_BEHAVIOR, EGL_BUFFER_PRESERVED);
   e->context = eglCreateContext(e->display, config, EGL_NO_CONTEXT, ctx_attribs);
   eglMakeCurrent(e->display, e->surface, e->surface, e->context);
   e->active = 1;
@@ -89,9 +90,13 @@ static void handle_cmd(struct android_app *app, int32_t cmd) {
 
   switch (cmd) {
     case APP_CMD_INIT_WINDOW:
-      if (app->window != NULL) init_egl(e);
+      if (app->window != NULL) {
+        debug(DEBUG_INFO, "Android", "init window");
+        init_egl(e);
+      }
       break;
     case APP_CMD_TERM_WINDOW:
+      debug(DEBUG_INFO, "Android", "term window");
       term_egl(e);
       break;
     case APP_CMD_GAINED_FOCUS:
@@ -108,8 +113,6 @@ static int32_t handle_input(struct android_app *app, AInputEvent *event) {
     int32_t action = AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK;
     //int32_t x = (int32_t)AMotionEvent_getX(event, 0);
     //int32_t y = (int32_t)AMotionEvent_getY(event, 0);
-    //int32_t width = ANativeWindow_getWidth(app->window);
-    //int32_t height = ANativeWindow_getHeight(app->window);
 
     switch (action) {
       case AMOTION_EVENT_ACTION_DOWN:
@@ -132,15 +135,27 @@ static int32_t handle_input(struct android_app *app, AInputEvent *event) {
   return 0;
 }
 
+static void wait_app_window(Engine *e) {
+  struct android_poll_source *source;
+  int events, r;
+
+  for (;;) {
+    if (e->app->window) break;
+    if ((r = ALooper_pollOnce(-1, NULL, &events, (void **)&source)) < 0) break;
+    if (r == 0) continue;
+    if (source) source->process(e->app, source);
+  }
+}
+
 void android_main(struct android_app *app) {
+  char *argv[5];
   Engine e;
-  char *argv[] = {
-    "pit",
-    "-s",
-    "none"
-    "dummy",
-    NULL
-  };
+
+  argv[0] = "pit";
+  argv[1] = "-s";
+  argv[2] = "none";
+  argv[3] = "dummy";
+  argv[4] = NULL;
 
   debug_setsyslevel(NULL, 1);
   malloc_init();
@@ -156,23 +171,31 @@ void android_main(struct android_app *app) {
   app->onAppCmd = handle_cmd;
   app->onInputEvent = handle_input;
 
+  wait_app_window(&e);
   pit_main(4, argv, callback, &e);
 }
 
 static window_t *android_create(int encoding, int *width, int *height, int xfactor, int yfactor, int rotate, int fullscreen, int software, char *driver, void *data) {
   android_window_t *window = NULL;
 
-  if (encoding == ENC_RGBA) {
+  if (encoding == ENC_RGB565) {
     if ((window = sys_calloc(1, sizeof(android_window_t))) != NULL) {
-      window->encoding = encoding;
+      window->e = (Engine *)window_provider.data;
+      debug(DEBUG_INFO, "Android", "engine %p", window->e);
+      if (window->e) debug(DEBUG_INFO, "Android", "app %p", window->e->app);
+      if (window->e && window->e->app) debug(DEBUG_INFO, "Android", "window %p", window->e->app->window);
       window->width = *width;
       window->height = *height;
       window->spixel = sizeof(uint32_t);
-      window->fb = sys_calloc(window->width * window->height, window->spixel);
       window->x = window->width / 2;
       window->y = window->height / 2;
       debug(DEBUG_ERROR, "Android", "window %dx%d", window->width, window->height);
-      debug_close();
+
+      glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+      glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+      glClear(GL_COLOR_BUFFER_BIT);
+
+      //debug_close();
     }
   } else {
     debug(DEBUG_ERROR, "Android", "invalid window encoding %d", encoding);
@@ -181,11 +204,9 @@ static window_t *android_create(int encoding, int *width, int *height, int xfact
   return (window_t *)window;
 }
 
-static int android_destroy(window_t *_window) {
-  android_window_t *window;
+static int android_destroy(window_t *window) {
   int r = -1;
 
-  window = (android_window_t *)_window;
   debug(DEBUG_TRACE, "Android", "destroy w=%p", window);
 
   if (window) {
@@ -197,35 +218,33 @@ static int android_destroy(window_t *_window) {
 }
 
 static int android_render(window_t *_window) {
-  Engine *e;
+  android_window_t *window = (android_window_t *)_window;
 
   debug(DEBUG_ERROR, "Android", "render");
-  e = (Engine *)window_provider.data;
-  if (e && e->active && e->display && e->surface) {
-    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
-    eglSwapBuffers(e->display, e->surface);
+  if (window && window->e && window->e->active && window->e->display && window->e->surface && window->e->app->window) {
+    eglSwapBuffers(window->e->display, window->e->surface);
   }
 
   return 0;
 }
 
 static texture_t *android_create_texture(window_t *_window, int width, int height) {
-  android_window_t *window;
+  android_window_t *window = (android_window_t *)_window;
   texture_t *texture = NULL;
 
-  window = (android_window_t *)_window;
 
   if (window) {
     if ((texture = sys_calloc(1, sizeof(texture_t))) != NULL) {
       texture->width = width;
       texture->height = height;
-      if ((texture->buf = sys_calloc(texture->width * texture->height, window->spixel)) != NULL) {
-        debug(DEBUG_TRACE, "Android", "create_texture size=%dx%d t=%p", width, height, texture);
-      } else {
-        sys_free(texture);
-        texture = NULL;
-      }
+
+      glGenTextures(1, &texture->tex);
+      glBindTexture(GL_TEXTURE_2D, texture->tex);
+      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB565, width, height, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, NULL);
+
+      glGenFramebuffers(1, &texture->fbo);
+      glBindFramebuffer(GL_READ_FRAMEBUFFER, texture->fbo);
+      glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture->tex, 0);
     }
   }
 
@@ -233,14 +252,14 @@ static texture_t *android_create_texture(window_t *_window, int width, int heigh
 }
 
 static int android_destroy_texture(window_t *_window, texture_t *texture) {
-  android_window_t *window;
+  android_window_t *window = (android_window_t *)_window;
   int r = -1;
 
-  window = (android_window_t *)_window;
 
   if (window && texture) {
     debug(DEBUG_TRACE, "Android", "destroy_texture t=%p", texture);
-    if (texture->buf) sys_free(texture->buf);
+    if (texture->fbo) glDeleteFramebuffers(1, &texture->fbo);
+    if (texture->tex) glDeleteTextures(1, &texture->tex);
     sys_free(texture);
   }
 
@@ -248,97 +267,93 @@ static int android_destroy_texture(window_t *_window, texture_t *texture) {
 }
 
 static int android_update_texture(window_t *_window, texture_t *texture, uint8_t *raw) {
-  android_window_t *window;
-
-  window = (android_window_t *)_window;
+  android_window_t *window = (android_window_t *)_window;
+  int r = -1;
 
   debug(DEBUG_TRACE, "Android", "update_texture t=%p raw=%p", texture, raw);
   if (window && texture) {
-    sys_memcpy(texture->buf, raw, texture->width * texture->height * window->spixel);
-  }
-
-  return 0;
-}
-
-static int android_draw_texture_rect(window_t *_window, texture_t *texture, int tx, int ty, int w, int h, int x, int y) {
-  android_window_t *window = (android_window_t *)_window;
-  uint8_t *s, *d;
-  uint32_t dx, dy;
-  int spitch, dpitch, len, i, r = -1;
-
-  debug(DEBUG_TRACE, "Android", "draw_texture_rect t=%p tpos=%d,%d tsize=%d,%d pos=%d,%d", texture, tx, ty, w, h, x, y);
-  if (window && texture && w > 0 && h > 0 && tx >= 0 && ty >= 0 && tx+w <= texture->width && ty+h <= texture->height &&
-      x < window->width && y < window->height && x+w > 0 && y+h > 0) {
-
-    if (x < 0) {
-      tx -= x;
-      w += x;
-      x = 0;
-    }
-
-    if (y < 0) {
-      ty -= y;
-      h += y;
-      y = 0;
-    }
-
-    if (w > 0 && h > 0) {
-      if (x + w > window->width) {
-        w = window->width - x;
+    if (window->e->app->window) {
+      if (window->fb_width == 0) {
+        window->fb_width = ANativeWindow_getWidth(window->e->app->window);
+        window->fb_height = ANativeWindow_getHeight(window->e->app->window);
+        debug(DEBUG_INFO, "Android", "fb %d,%d", window->fb_width, window->fb_height);
       }
-
-      if (y + h > window->height) {
-        h = window->height - y;
-      }
-
-      dx = (window->width - window->width) / 2;
-      dy = (window->height - window->height) / 2;
-      s = (uint8_t *)&texture->buf[(ty * texture->width + tx) * window->spixel];
-      d = (uint8_t *)&window->fb[((dy + y) * window->width + dx + x) * window->spixel];
-      spitch = texture->width * window->spixel;
-      dpitch = window->width * window->spixel;
-      len = w * window->spixel;
-      r = 0;
-      for (i = 0; i < h; i++) {
-        sys_memcpy(d, s, len);
-        s += spitch;
-        d += dpitch;
-      }
-    } else {
-      debug(DEBUG_ERROR, "Android", "invalid w/d %d,%d %dx%d %d,%d", tx, ty, w, h, x, y);
-    }
-  } else {
-    debug(DEBUG_ERROR, "Android", "invalid %d,%d %dx%d %d,%d", tx, ty, w, h, x, y);
-  }
-
-  return r;
-}
-
-static int android_draw_texture(window_t *window, texture_t *texture, int x, int y) {
-  return android_draw_texture_rect(window, texture, 0, 0, texture->width, texture->height, x, y);
-}
-
-static int android_update_texture_rect(window_t *_window, texture_t *texture, uint8_t *src, int tx, int ty, int w, int h) {
-  android_window_t *window;
-  uint8_t *s, *d;
-  int pitch, len, i, r = -1;
-
-  debug(DEBUG_TRACE, "Android", "update_texture_rect t=%p src=%p tpos=%d,%d tsize=%d,%d", texture, src, tx, ty, w, h);
-  if (_window && texture && src && w > 0 && h > 0 && tx >= 0 && ty >= 0 && (tx+w) <= texture->width && (ty+h) <= texture->height) {
-    window = (android_window_t *)_window;
-    s = &src[(ty * texture->width + tx) * window->spixel];
-    d = &texture->buf[(ty * texture->width + tx) * window->spixel];
-    pitch = texture->width * window->spixel;
-    len = w * window->spixel;
-    for (i = 0; i < h; i++) {
-      sys_memcpy(d, s, len);
-      s += pitch;
-      d += pitch;
+      glBindTexture(GL_TEXTURE_2D, texture->tex);
+      glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, texture->width, texture->height, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, raw);
     }
     r = 0;
   }
 
   return r;
+}
+
+static int android_update_texture_rect(window_t *_window, texture_t *texture, uint8_t *src, int tx, int ty, int w, int h) {
+  android_window_t *window = (android_window_t *)_window;
+  uint16_t *start_pixel;
+  int r = -1;
+
+  if (window && texture && src && w > 0 && h > 0 && tx >= 0 && ty >= 0 && (tx+w) <= texture->width && (ty+h) <= texture->height) {
+    if (window->e->app->window) {
+      if (window->fb_width == 0) {
+        window->fb_width = ANativeWindow_getWidth(window->e->app->window);
+        window->fb_height = ANativeWindow_getHeight(window->e->app->window);
+        debug(DEBUG_INFO, "Android", "fb %d,%d", window->fb_width, window->fb_height);
+      }
+      glBindTexture(GL_TEXTURE_2D, texture->tex);
+      glPixelStorei(GL_UNPACK_ROW_LENGTH, texture->width);
+      start_pixel = ((uint16_t *)src) + (ty * texture->width + tx);
+      glTexSubImage2D(GL_TEXTURE_2D, 0, tx, ty, w, h, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, start_pixel);
+      glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    }
+    r = 0;
+  }
+
+  return r;
+}
+
+int android_draw_texture(window_t *_window, texture_t *texture, int x, int y) {
+  android_window_t *window = (android_window_t *)_window;
+  int scale_x, scale_y, scale, offset_x, offset_y, dst_w, dst_h, dst_x, dst_y;
+  int top, bottom, r = -1;
+
+  if (window && texture) {
+    if (window->e->app->window) {
+      // compute the largest integer scale that fits inside the framebuffer
+      scale_x = window->fb_width  / window->width;
+      scale_y = window->fb_height / window->height;
+      scale   = (scale_x < scale_y) ? scale_x : scale_y;
+      if (scale < 1) {
+        // prevent 0 scale if framebuffer is smaller than virtual resolution
+        scale = 1;
+      }
+
+      // center the scaled virtual canvas inside the physical framebuffer
+      offset_x = (window->fb_width  - (window->width  * scale)) / 2;
+      offset_y = (window->fb_height - (window->height * scale)) / 2;
+
+      // apply integer scale to texture size and (x, y) coordinates
+      dst_w = texture->width  * scale;
+      dst_h = texture->height * scale;
+      dst_x = offset_x + (x * scale);
+      dst_y = offset_y + (y * scale);
+
+      // convert top-down Y to OpenGL bottom-up coordinates
+      top    = window->fb_height - dst_y;
+      bottom = window->fb_height - (dst_y + dst_h);
+
+      // blit the texture
+      glBindFramebuffer(GL_READ_FRAMEBUFFER, texture->fbo);
+      glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+      glBlitFramebuffer(0, 0, texture->width, texture->height, dst_x, top, dst_x + dst_w, bottom, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    }
+    r = 0;
+  }
+
+  return r;
+}
+
+static int android_draw_texture_rect(window_t *window, texture_t *texture, int tx, int ty, int w, int h, int x, int y) {
+  return android_draw_texture(window, texture, x - tx, y - ty);
 }
 
 static void android_status(window_t *_window, int *x, int *y, int *buttons) { 
@@ -352,19 +367,23 @@ static void android_status(window_t *_window, int *x, int *y, int *buttons) {
     
 static int android_event2(window_t *_window, int wait, int *arg1, int *arg2) {
   android_window_t *window = (android_window_t *)_window;
-  Engine *e;
   struct android_poll_source *source;
-  int events;
-  int r = 0;
+  int events, r = 0;
 
   if (window) {
-    e = (Engine *)window_provider.data;
-    while (ALooper_pollOnce(e->active ? 0 : -1, NULL, &events, (void **)&source) >= 0) {
-      if (source) source->process(e->app, source);
-      if (e->app->destroyRequested) {
-        term_egl(e);
-        return -1;
+    if (!window->e->active) wait = -1;
+
+    for (;;) {
+      if ((r = ALooper_pollOnce(wait, NULL, &events, (void **)&source)) <= 0) break;
+      if (source) source->process(window->e->app, source);
+
+      if (window->e->app->destroyRequested) {
+        term_egl(window->e);
+        r = -1;
+        break;
       }
+
+      wait = 0;
     }
   }
 

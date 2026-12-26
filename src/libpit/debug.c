@@ -248,7 +248,7 @@ void debugva_full(const char *file, const char *func, int line, int _level, cons
       case DEBUG_ERROR: _level = ANDROID_LOG_ERROR; break;
       default: _level = ANDROID_LOG_INFO;
     }
-    __android_log_buf_write(LOG_ID_MAIN, _level, "pit", tmp);
+    __android_log_print(_level, "PumpkinOS", "%s", tmp);
 #elif defined(BAREMETAL)
     baremetal_output(tmp, s - tmp);
 #elif defined(WASM)
