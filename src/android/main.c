@@ -19,6 +19,7 @@ static void callback(int pe, void *data);
 extern void malloc_init(void);
 extern int libos_app_init(int pe);
 extern int libos_start(int pe);
+extern void pumpkin_update_single_app(int fullrefresh);
 
 static window_provider_t window_provider;
 
@@ -27,7 +28,11 @@ typedef struct {
   EGLDisplay display;
   EGLSurface surface;
   EGLContext context;
-  int active;
+  int scale, offset_x, offset_y;
+  int active, first;
+  uint16_t x, y;
+  uint32_t buttons;
+  int ev;
 } Engine;
 
 struct texture_t {
@@ -60,28 +65,49 @@ static void init_egl(Engine *e) {
   EGLint num_configs;
   EGLint format;
 
-  e->display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-  eglInitialize(e->display, NULL, NULL);
+  if (e->display == EGL_NO_DISPLAY) {
+    e->display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    eglInitialize(e->display, NULL, NULL);
+  }
+
   eglChooseConfig(e->display, attribs, &config, 1, &num_configs);
   eglGetConfigAttrib(e->display, config, EGL_NATIVE_VISUAL_ID, &format);
   ANativeWindow_setBuffersGeometry(e->app->window, 0, 0, format);
+
+  if (e->context == EGL_NO_CONTEXT) {
+    e->context = eglCreateContext(e->display, config, EGL_NO_CONTEXT, ctx_attribs);
+  }
+
   e->surface = eglCreateWindowSurface(e->display, config, e->app->window, NULL);
   eglSurfaceAttrib(e->display, e->surface, EGL_SWAP_BEHAVIOR, EGL_BUFFER_PRESERVED);
-  e->context = eglCreateContext(e->display, config, EGL_NO_CONTEXT, ctx_attribs);
   eglMakeCurrent(e->display, e->surface, e->surface, e->context);
   e->active = 1;
+
+  if (!e->first) {
+    pumpkin_update_single_app(1);
+  }
+  e->first = 0;
 }
 
-static void term_egl(Engine *e) {
+static void finish_egl(Engine *e, int finish) {
   if (e->display != EGL_NO_DISPLAY) {
     eglMakeCurrent(e->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-    if (e->context != EGL_NO_CONTEXT) eglDestroyContext(e->display, e->context);
-    if (e->surface != EGL_NO_SURFACE) eglDestroySurface(e->display, e->surface);
+    e->display = EGL_NO_DISPLAY;
+  }
+
+  if (e->surface != EGL_NO_SURFACE) {
+    eglDestroySurface(e->display, e->surface);
+    e->surface = EGL_NO_SURFACE;
+  }
+
+  if (finish) {
+    if (e->context != EGL_NO_CONTEXT) {
+      eglDestroyContext(e->display, e->context);
+      e->context = EGL_NO_CONTEXT;
+    }
     eglTerminate(e->display);
   }
-  e->display = EGL_NO_DISPLAY;
-  e->context = EGL_NO_CONTEXT;
-  e->surface = EGL_NO_SURFACE;
+
   e->active = 0;
 }
 
@@ -97,7 +123,7 @@ static void handle_cmd(struct android_app *app, int32_t cmd) {
       break;
     case APP_CMD_TERM_WINDOW:
       debug(DEBUG_INFO, "Android", "term window");
-      term_egl(e);
+      finish_egl(e, 0);
       break;
     case APP_CMD_GAINED_FOCUS:
       e->active = (e->surface != EGL_NO_SURFACE);
@@ -111,20 +137,38 @@ static void handle_cmd(struct android_app *app, int32_t cmd) {
 static int32_t handle_input(struct android_app *app, AInputEvent *event) {
   if (AInputEvent_getType(event) == AINPUT_EVENT_TYPE_MOTION) {
     int32_t action = AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK;
-    //int32_t x = (int32_t)AMotionEvent_getX(event, 0);
-    //int32_t y = (int32_t)AMotionEvent_getY(event, 0);
+    int32_t x = (int32_t)AMotionEvent_getX(event, 0);
+    int32_t y = (int32_t)AMotionEvent_getY(event, 0);
+    Engine *e = (Engine *)app->userData;
+    e->ev = 0;
+    debug(DEBUG_INFO, "Android", "handle input action %d at %d,%d", action, x, y);
 
     switch (action) {
       case AMOTION_EVENT_ACTION_DOWN:
         // triggered on initial contact (finger touch OR pen tip down)
+        if (x >= e->offset_x && y >= e->offset_y) {
+          e->x = (x - e->offset_x) / e->scale;
+          e->y = (y - e->offset_y) / e->scale;
+          e->ev = WINDOW_BUTTONDOWN;
+        }
         return 1;
 
       case AMOTION_EVENT_ACTION_MOVE:
         // contact moved across the screen
+        if (x >= e->offset_x && y >= e->offset_y) {
+          e->x = (x - e->offset_x) / e->scale;
+          e->y = (y - e->offset_y) / e->scale;
+          e->ev = WINDOW_MOTION;
+        }
         return 1;
 
       case AMOTION_EVENT_ACTION_UP:
         // triggered on release (finger lifted OR pen tip lifted)
+        if (x >= e->offset_x && y >= e->offset_y) {
+          e->x = (x - e->offset_x) / e->scale;
+          e->y = (y - e->offset_y) / e->scale;
+          e->ev = WINDOW_BUTTONUP;
+        }
         return 1;
 
       case AMOTION_EVENT_ACTION_CANCEL:
@@ -166,6 +210,7 @@ void android_main(struct android_app *app) {
   e.context = EGL_NO_CONTEXT;
   e.surface = EGL_NO_SURFACE;
   e.active = 0;
+  e.first = 1;
 
   app->userData = &e;
   app->onAppCmd = handle_cmd;
@@ -266,6 +311,26 @@ static int android_destroy_texture(window_t *_window, texture_t *texture) {
   return r;
 }
 
+static void calc_window(android_window_t *window) {
+  int scale_x, scale_y;
+
+  window->fb_width = ANativeWindow_getWidth(window->e->app->window);
+  window->fb_height = ANativeWindow_getHeight(window->e->app->window);
+
+  // compute the largest integer scale that fits inside the framebuffer
+  scale_x = window->fb_width  / window->width;
+  scale_y = window->fb_height / window->height;
+  window->e->scale   = (scale_x < scale_y) ? scale_x : scale_y;
+  if (window->e->scale < 1) {
+    // prevent 0 scale if framebuffer is smaller than virtual resolution
+    window->e->scale = 1;
+  }
+
+  // center the scaled virtual canvas inside the physical framebuffer
+  window->e->offset_x = (window->fb_width  - (window->width  * window->e->scale)) / 2;
+  window->e->offset_y = (window->fb_height - (window->height * window->e->scale)) / 2;
+}
+
 static int android_update_texture(window_t *_window, texture_t *texture, uint8_t *raw) {
   android_window_t *window = (android_window_t *)_window;
   int r = -1;
@@ -274,9 +339,7 @@ static int android_update_texture(window_t *_window, texture_t *texture, uint8_t
   if (window && texture) {
     if (window->e->app->window) {
       if (window->fb_width == 0) {
-        window->fb_width = ANativeWindow_getWidth(window->e->app->window);
-        window->fb_height = ANativeWindow_getHeight(window->e->app->window);
-        debug(DEBUG_INFO, "Android", "fb %d,%d", window->fb_width, window->fb_height);
+        calc_window(window);
       }
       glBindTexture(GL_TEXTURE_2D, texture->tex);
       glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, texture->width, texture->height, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, raw);
@@ -295,9 +358,7 @@ static int android_update_texture_rect(window_t *_window, texture_t *texture, ui
   if (window && texture && src && w > 0 && h > 0 && tx >= 0 && ty >= 0 && (tx+w) <= texture->width && (ty+h) <= texture->height) {
     if (window->e->app->window) {
       if (window->fb_width == 0) {
-        window->fb_width = ANativeWindow_getWidth(window->e->app->window);
-        window->fb_height = ANativeWindow_getHeight(window->e->app->window);
-        debug(DEBUG_INFO, "Android", "fb %d,%d", window->fb_width, window->fb_height);
+        calc_window(window);
       }
       glBindTexture(GL_TEXTURE_2D, texture->tex);
       glPixelStorei(GL_UNPACK_ROW_LENGTH, texture->width);
@@ -313,29 +374,15 @@ static int android_update_texture_rect(window_t *_window, texture_t *texture, ui
 
 int android_draw_texture(window_t *_window, texture_t *texture, int x, int y) {
   android_window_t *window = (android_window_t *)_window;
-  int scale_x, scale_y, scale, offset_x, offset_y, dst_w, dst_h, dst_x, dst_y;
-  int top, bottom, r = -1;
+  int dst_w, dst_h, dst_x, dst_y, top, bottom, r = -1;
 
   if (window && texture) {
     if (window->e->app->window) {
-      // compute the largest integer scale that fits inside the framebuffer
-      scale_x = window->fb_width  / window->width;
-      scale_y = window->fb_height / window->height;
-      scale   = (scale_x < scale_y) ? scale_x : scale_y;
-      if (scale < 1) {
-        // prevent 0 scale if framebuffer is smaller than virtual resolution
-        scale = 1;
-      }
-
-      // center the scaled virtual canvas inside the physical framebuffer
-      offset_x = (window->fb_width  - (window->width  * scale)) / 2;
-      offset_y = (window->fb_height - (window->height * scale)) / 2;
-
       // apply integer scale to texture size and (x, y) coordinates
-      dst_w = texture->width  * scale;
-      dst_h = texture->height * scale;
-      dst_x = offset_x + (x * scale);
-      dst_y = offset_y + (y * scale);
+      dst_w = texture->width  * window->e->scale;
+      dst_h = texture->height * window->e->scale;
+      dst_x = window->e->offset_x + (x * window->e->scale);
+      dst_y = window->e->offset_y + (y * window->e->scale);
 
       // convert top-down Y to OpenGL bottom-up coordinates
       top    = window->fb_height - dst_y;
@@ -373,16 +420,45 @@ static int android_event2(window_t *_window, int wait, int *arg1, int *arg2) {
   if (window) {
     if (!window->e->active) wait = -1;
 
-    for (;;) {
+    for (; r == 0;) {
       if ((r = ALooper_pollOnce(wait, NULL, &events, (void **)&source)) <= 0) break;
       if (source) source->process(window->e->app, source);
 
       if (window->e->app->destroyRequested) {
-        term_egl(window->e);
+        debug(DEBUG_INFO, "Android", "destroyRequested");
+        finish_egl(window->e, 1);
         r = -1;
         break;
       }
 
+      switch (window->e->ev) {
+        case WINDOW_MOTION:
+          window->x = window->e->x;
+          window->y = window->e->y;
+          *arg1 = window->x;
+          *arg2 = window->y; 
+          r = WINDOW_MOTION;
+          break;
+        case WINDOW_BUTTONDOWN:
+          window->x = window->e->x;
+          window->y = window->e->y;
+          *arg1 = 1;
+          *arg2 = 1; // single click
+          window->buttons |= 1;
+          debug(DEBUG_INFO, "Android", "button down at %d,%d", window->x, window->y);
+          r = WINDOW_BUTTONDOWN;
+          break;
+        case WINDOW_BUTTONUP:
+          window->x = window->e->x;
+          window->y = window->e->y;
+          *arg1 = 1;
+          *arg2 = 1; // single click
+          window->buttons &= ~1;
+          debug(DEBUG_INFO, "Android", "button up at %d,%d", window->x, window->y);
+          r = WINDOW_BUTTONUP;
+          break;
+      }
+      window->e->ev = 0;
       wait = 0;
     }
   }

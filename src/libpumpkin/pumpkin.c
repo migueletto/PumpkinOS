@@ -3915,39 +3915,34 @@ int pumpkin_event_peek(void) {
   return thread_server_peek();
 }
 
-static void pumpkin_update_single_app(void) {
+void pumpkin_update_single_app(int fullrefresh) {
   int x, y, w, h;
-  uint64_t now;
 
-  now = sys_get_clock();
+  if (pumpkin_module.fullrefresh || fullrefresh) {
+    draw_task(0, &x, &y, &w, &h);
+    wman_update(pumpkin_module.wm, 0, 0, 0, pumpkin_module.tasks[0].width, pumpkin_module.tasks[0].height);
+    pumpkin_module.render = 1;
+  } else if (draw_task(0, &x, &y, &w, &h)) {
+    wman_update(pumpkin_module.wm, 0, x, y, w, h);
+    pumpkin_module.render = 1;
+  }
 
-  if ((now - pumpkin_module.lastUpdate) > 50000) {
-    if (pumpkin_module.fullrefresh) {
-      draw_task(0, &x, &y, &w, &h);
-      wman_update(pumpkin_module.wm, 0, 0, 0, pumpkin_module.tasks[0].width, pumpkin_module.tasks[0].height);
-      pumpkin_module.render = 1;
-    } else if (draw_task(0, &x, &y, &w, &h)) {
-      wman_update(pumpkin_module.wm, 0, x, y, w, h);
-      pumpkin_module.render = 1;
+  if (pumpkin_module.dia && (dia_update(pumpkin_module.dia) || fullrefresh)) {
+    if (pumpkin_module.fullrefresh || fullrefresh) dia_refresh(pumpkin_module.dia);
+    pumpkin_module.render = 1;
+  }
+
+  if (pumpkin_module.render) {
+    if (pumpkin_module.wp->render) {
+      pumpkin_module.wp->render(pumpkin_module.w);
     }
-
-    if (pumpkin_module.dia && dia_update(pumpkin_module.dia)) {
-      if (pumpkin_module.fullrefresh) dia_refresh(pumpkin_module.dia);
-      pumpkin_module.render = 1;
-    }
-
-    if (pumpkin_module.render) {
-      if (pumpkin_module.wp->render) {
-        pumpkin_module.wp->render(pumpkin_module.w);
-      }
-      pumpkin_module.render = 0;
-    }
-    pumpkin_module.lastUpdate = now;
+    pumpkin_module.render = 0;
   }
 }
 
 static int pumpkin_event_single_app(int *key, int *mods, int *buttons, uint8_t *data, uint32_t *n, uint32_t usec) {
   int ev, arg1, arg2, wait;
+  uint64_t now;
   //int x, y;
   int tmp;
 
@@ -4060,7 +4055,12 @@ static int pumpkin_event_single_app(int *key, int *mods, int *buttons, uint8_t *
     pumpkin_dia_kbd();
     pumpkin_module.dia_kbd = 1;
   }
-  pumpkin_update_single_app();
+
+  now = sys_get_clock();
+  if ((now - pumpkin_module.lastUpdate) > 50000) {
+    pumpkin_update_single_app(0);
+    pumpkin_module.lastUpdate = now;
+  }
 
   return ev;
 }
@@ -4699,7 +4699,7 @@ sx = sy = 0;
     }
 
     if (pumpkin_module.mode == 1 && pumpkin_module.launched) {
-      pumpkin_update_single_app();
+      pumpkin_update_single_app(0);
     }
   }
 
