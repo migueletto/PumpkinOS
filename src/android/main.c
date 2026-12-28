@@ -1,8 +1,10 @@
+#include <unistd.h>
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #include <android/log.h>
 #include <android/input.h>
 #include <android_native_app_glue.h>
+#include <android/asset_manager.h>
 
 #include "sys.h"
 #include "main.h"
@@ -15,6 +17,8 @@
 #include "vfslocal.h"
 #include "debug.h"
 
+#define MAX_EVENTS 16
+
 static void callback(int pe, void *data);
 extern void malloc_init(void);
 extern int libos_app_init(int pe);
@@ -24,15 +28,21 @@ extern void pumpkin_update_single_app(int fullrefresh);
 static window_provider_t window_provider;
 
 typedef struct {
+  int ev, arg1, arg2, arg3;
+} event_t;
+
+typedef struct {
   struct android_app *app;
   EGLDisplay display;
   EGLSurface surface;
   EGLContext context;
-  int scale, offset_x, offset_y;
+  int scale, offset_x, offset_y, max_x, max_y;
   int active, first;
   uint16_t x, y;
   uint32_t buttons;
-  int ev;
+  event_t events[MAX_EVENTS];
+  int nev, iev, oev;
+  char *path;
 } Engine;
 
 struct texture_t {
@@ -43,7 +53,7 @@ struct texture_t {
 
 typedef struct {
   Engine *e;
-  int width, height, spixel;
+  int width, height, spixel, updated;
   int fb_width, fb_height;
   uint16_t x, y;
   uint32_t buttons;
@@ -134,45 +144,69 @@ static void handle_cmd(struct android_app *app, int32_t cmd) {
   }
 }
 
+static void put_event(Engine *e, int ev, int arg1, int arg2, int arg3) {
+  if (e->nev < MAX_EVENTS) {
+    e->events[e->iev].ev = ev;
+    e->events[e->iev].arg1 = arg1;
+    e->events[e->iev].arg2 = arg2;
+    e->events[e->iev].arg3 = arg3;
+    e->iev++;
+    if (e->iev == MAX_EVENTS) e->iev = 0;
+    e->nev++;
+  }
+}
+
+static int get_event(Engine *e, int *arg1, int *arg2, int *arg3) {
+  int ev = 0;
+
+  if (e->nev) {
+    ev = e->events[e->oev].ev;
+    *arg1 = e->events[e->oev].arg1;
+    *arg2 = e->events[e->oev].arg2;
+    if (arg3) *arg3 = e->events[e->oev].arg3;
+    e->oev++;
+    if (e->oev == MAX_EVENTS) e->oev = 0;
+    e->nev--;
+  }
+
+  return ev;
+}
+
 static int32_t handle_input(struct android_app *app, AInputEvent *event) {
   if (AInputEvent_getType(event) == AINPUT_EVENT_TYPE_MOTION) {
     int32_t action = AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK;
     int32_t x = (int32_t)AMotionEvent_getX(event, 0);
     int32_t y = (int32_t)AMotionEvent_getY(event, 0);
     Engine *e = (Engine *)app->userData;
-    e->ev = 0;
-    debug(DEBUG_INFO, "Android", "handle input action %d at %d,%d", action, x, y);
+    debug(DEBUG_TRACE, "Android", "handle input action %d at %d,%d", action, x, y);
 
     switch (action) {
       case AMOTION_EVENT_ACTION_DOWN:
-        // triggered on initial contact (finger touch OR pen tip down)
-        if (x >= e->offset_x && y >= e->offset_y) {
-          e->x = (x - e->offset_x) / e->scale;
-          e->y = (y - e->offset_y) / e->scale;
-          e->ev = WINDOW_BUTTONDOWN;
+        if (x >= e->offset_x && y >= e->offset_y && x < e->max_x && y < e->max_y) {
+          x = (x - e->offset_x) / e->scale;
+          y = (y - e->offset_y) / e->scale;
+          put_event(e, WINDOW_BUTTONDOWN, x, y, 0);
         }
         return 1;
 
       case AMOTION_EVENT_ACTION_MOVE:
-        // contact moved across the screen
-        if (x >= e->offset_x && y >= e->offset_y) {
-          e->x = (x - e->offset_x) / e->scale;
-          e->y = (y - e->offset_y) / e->scale;
-          e->ev = WINDOW_MOTION;
+        if (x >= e->offset_x && y >= e->offset_y && x < e->max_x && y < e->max_y) {
+          x = (x - e->offset_x) / e->scale;
+          y = (y - e->offset_y) / e->scale;
+          put_event(e, WINDOW_MOTION, x, y, 0);
         }
         return 1;
 
       case AMOTION_EVENT_ACTION_UP:
-        // triggered on release (finger lifted OR pen tip lifted)
-        if (x >= e->offset_x && y >= e->offset_y) {
-          e->x = (x - e->offset_x) / e->scale;
-          e->y = (y - e->offset_y) / e->scale;
-          e->ev = WINDOW_BUTTONUP;
+        if (x >= e->offset_x && y >= e->offset_y && x < e->max_x && y < e->max_y) {
+          x = (x - e->offset_x) / e->scale;
+          y = (y - e->offset_y) / e->scale;
+          put_event(e, WINDOW_BUTTONUP, x, y, 0);
         }
         return 1;
 
       case AMOTION_EVENT_ACTION_CANCEL:
-        // gesture aborted by the system (e.g., notification shade pulled down)
+        put_event(e, -1, 0, 0, 0);
         return 1;
     }
   }
@@ -201,20 +235,47 @@ void android_main(struct android_app *app) {
   argv[3] = "dummy";
   argv[4] = NULL;
 
-  debug_setsyslevel(NULL, 1);
+  debug_setsyslevel(NULL, DEBUG_INFO);
   malloc_init();
+#if defined(BUILTIN_FILEIO)
   disk_init();
+#endif
 
+  sys_memset(&e, 0, sizeof(Engine));
   e.app = app;
   e.display = EGL_NO_DISPLAY;
   e.context = EGL_NO_CONTEXT;
   e.surface = EGL_NO_SURFACE;
-  e.active = 0;
   e.first = 1;
 
   app->userData = &e;
   app->onAppCmd = handle_cmd;
   app->onInputEvent = handle_input;
+
+#if defined(BUILTIN_FILEIO)
+  e.path = "./vfs/";
+#else
+  if (app->activity->externalDataPath && app->activity->externalDataPath[0]) {
+    sys_stat_t st;
+    if (sys_stat(app->activity->externalDataPath, &st) == 0 && (st.mode & SYS_IFDIR)) {
+      e.path = (char *)app->activity->externalDataPath;
+    }
+  }
+
+  if (e.path == NULL) {
+    e.path = (char *)app->activity->internalDataPath;
+  }
+
+  if (e.path != NULL && e.path[0]) {
+    int len = sys_strlen(e.path);
+    if (e.path[len-1] != '/') {
+      char *s = sys_malloc(len+2);
+      sys_strncpy(s, e.path, len);
+      e.path[len] = '/';
+      e.path[len+1] = 0;
+    }
+  }
+#endif
 
   wait_app_window(&e);
   pit_main(4, argv, callback, &e);
@@ -226,9 +287,6 @@ static window_t *android_create(int encoding, int *width, int *height, int xfact
   if (encoding == ENC_RGB565) {
     if ((window = sys_calloc(1, sizeof(android_window_t))) != NULL) {
       window->e = (Engine *)window_provider.data;
-      debug(DEBUG_INFO, "Android", "engine %p", window->e);
-      if (window->e) debug(DEBUG_INFO, "Android", "app %p", window->e->app);
-      if (window->e && window->e->app) debug(DEBUG_INFO, "Android", "window %p", window->e->app->window);
       window->width = *width;
       window->height = *height;
       window->spixel = sizeof(uint32_t);
@@ -329,6 +387,8 @@ static void calc_window(android_window_t *window) {
   // center the scaled virtual canvas inside the physical framebuffer
   window->e->offset_x = (window->fb_width  - (window->width  * window->e->scale)) / 2;
   window->e->offset_y = (window->fb_height - (window->height * window->e->scale)) / 2;
+  window->e->max_x = window->e->offset_x + window->width  * window->e->scale;
+  window->e->max_y = window->e->offset_y + window->height * window->e->scale;
 }
 
 static int android_update_texture(window_t *_window, texture_t *texture, uint8_t *raw) {
@@ -343,6 +403,7 @@ static int android_update_texture(window_t *_window, texture_t *texture, uint8_t
       }
       glBindTexture(GL_TEXTURE_2D, texture->tex);
       glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, texture->width, texture->height, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, raw);
+      window->updated = 1;
     }
     r = 0;
   }
@@ -365,6 +426,7 @@ static int android_update_texture_rect(window_t *_window, texture_t *texture, ui
       start_pixel = ((uint16_t *)src) + (ty * texture->width + tx);
       glTexSubImage2D(GL_TEXTURE_2D, 0, tx, ty, w, h, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, start_pixel);
       glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+      window->updated = 1;
     }
     r = 0;
   }
@@ -377,7 +439,7 @@ int android_draw_texture(window_t *_window, texture_t *texture, int x, int y) {
   int dst_w, dst_h, dst_x, dst_y, top, bottom, r = -1;
 
   if (window && texture) {
-    if (window->e->app->window) {
+    if (window->e->app->window && window->updated) {
       // apply integer scale to texture size and (x, y) coordinates
       dst_w = texture->width  * window->e->scale;
       dst_h = texture->height * window->e->scale;
@@ -392,6 +454,7 @@ int android_draw_texture(window_t *_window, texture_t *texture, int x, int y) {
       glBindFramebuffer(GL_READ_FRAMEBUFFER, texture->fbo);
       glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
       glBlitFramebuffer(0, 0, texture->width, texture->height, dst_x, top, dst_x + dst_w, bottom, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+      window->updated = 0;
     }
     r = 0;
   }
@@ -420,53 +483,88 @@ static int android_event2(window_t *_window, int wait, int *arg1, int *arg2) {
   if (window) {
     if (!window->e->active) wait = -1;
 
-    for (; r == 0;) {
-      if ((r = ALooper_pollOnce(wait, NULL, &events, (void **)&source)) <= 0) break;
-      if (source) source->process(window->e->app, source);
-
-      if (window->e->app->destroyRequested) {
+    while (ALooper_pollOnce(wait, NULL, &events, (void**)&source) >= 0) {
+      if (source != NULL) source->process(window->e->app, source);
+      if (window->e->app->destroyRequested != 0) {
         debug(DEBUG_INFO, "Android", "destroyRequested");
         finish_egl(window->e, 1);
-        r = -1;
-        break;
+        return -1;
       }
+      wait = 0; 
+    }
 
-      switch (window->e->ev) {
-        case WINDOW_MOTION:
-          window->x = window->e->x;
-          window->y = window->e->y;
-          *arg1 = window->x;
-          *arg2 = window->y; 
-          r = WINDOW_MOTION;
-          break;
-        case WINDOW_BUTTONDOWN:
-          window->x = window->e->x;
-          window->y = window->e->y;
-          *arg1 = 1;
-          *arg2 = 1; // single click
-          window->buttons |= 1;
-          debug(DEBUG_INFO, "Android", "button down at %d,%d", window->x, window->y);
-          r = WINDOW_BUTTONDOWN;
-          break;
-        case WINDOW_BUTTONUP:
-          window->x = window->e->x;
-          window->y = window->e->y;
-          *arg1 = 1;
-          *arg2 = 1; // single click
-          window->buttons &= ~1;
-          debug(DEBUG_INFO, "Android", "button up at %d,%d", window->x, window->y);
-          r = WINDOW_BUTTONUP;
-          break;
-      }
-      window->e->ev = 0;
-      wait = 0;
+    r = get_event(window->e, arg1, arg2, NULL);
+    switch (r) {
+      case WINDOW_MOTION:
+        window->x = *arg1;
+        window->y = *arg2;
+        break;
+      case WINDOW_BUTTONDOWN:
+        window->x = *arg1;
+        window->y = *arg2;
+        *arg1 = 1;
+        *arg2 = 1; // single click
+        window->buttons |= 1;
+        debug(DEBUG_INFO, "Android", "button down at %d,%d", window->x, window->y);
+        break;
+      case WINDOW_BUTTONUP:
+        window->x = *arg1;
+        window->y = *arg2;
+        *arg1 = 1;
+        *arg2 = 1; // single click
+        window->buttons &= ~1;
+        debug(DEBUG_INFO, "Android", "button up at %d,%d", window->x, window->y);
+        break;
+      case -1:
+        *arg1 = 1;
+        *arg2 = 1; // single click
+        window->buttons &= ~1;
+        debug(DEBUG_INFO, "Android", "button cancel at %d,%d", window->x, window->y);
+        r = WINDOW_BUTTONUP;
+        break;
+      default:
+        r = 0;
+        break;
     }
   }
 
   return r;
 }
 
+static int extract_asset(struct android_app *app, vfs_session_t *session, const char *dir, const char *filename) {
+  AAsset *asset;
+  vfs_file_t *f;
+  char path[512];
+  uint8_t buf[16384];
+  int n, error, r = -1;
+
+  sys_snprintf(path, sizeof(path), "%s/%s", dir, filename);
+
+  if ((asset = AAssetManager_open(app->activity->assetManager, filename, AASSET_MODE_STREAMING)) != NULL) {
+    if ((f = vfs_open(session, path, VFS_TRUNC | VFS_WRITE)) != NULL) {
+      error = 0;
+      while ((n = AAsset_read(asset, buf, sizeof(buf))) > 0) {
+        debug(DEBUG_INFO, "Android", "copying %d bytes", n);
+        if (vfs_write(f, buf, n) != n) {
+          debug(DEBUG_ERROR, "Android", "wrote less than %d bytes", n);
+          error = 1;
+          break;
+        }
+      }
+      if (!error) r = 0;
+      vfs_close(f);
+    }
+    AAsset_close(asset);
+  }
+
+  return r;
+}
+
 static void callback(int pe, void *data) {
+  Engine *e = (Engine *)data;
+  vfs_session_t *session;
+  vfs_ent_t ent;
+
   sys_memset(&window_provider, 0, sizeof(window_provider_t));
   window_provider.create = android_create;
   window_provider.destroy = android_destroy;
@@ -479,11 +577,31 @@ static void callback(int pe, void *data) {
   window_provider.update_texture_rect = android_update_texture_rect;
   window_provider.status = android_status;
   window_provider.event2 = android_event2;
-  window_provider.data = data;
+  window_provider.data = e;
   script_set_pointer(pe, WINDOW_PROVIDER, &window_provider);
-  
-  debug(DEBUG_INFO, "Android", "vfs_local_mount");
-  vfs_local_mount("./vfs/", "/");
+
+  debug(DEBUG_INFO, "Android", "external path [%s]", e->app->activity->externalDataPath);
+  debug(DEBUG_INFO, "Android", "internal path [%s]", e->app->activity->internalDataPath);
+  debug(DEBUG_INFO, "Android", "vfs_local_mount [%s]", e->path);
+  vfs_local_mount((char *)e->path, "/");
+
+  if ((session = vfs_open_session()) != NULL) {
+    if (vfs_stat(session, "/app_install", &ent) == NULL) {
+      debug(DEBUG_INFO, "Android", "creating app folders");
+      vfs_mkdir(session, "/app_install");
+      vfs_mkdir(session, "/app_storage");
+      vfs_mkdir(session, "/app_card");
+      vfs_mkdir(session, "/app_card/PALM");
+      vfs_mkdir(session, "/app_card/PALM/Programs");
+      debug(DEBUG_INFO, "Android", "extracting assets");
+      extract_asset(e->app, session, "/app_install", "BOOT.prc");
+      extract_asset(e->app, session, "/app_install", "Launcher.prc");
+      extract_asset(e->app, session, "/app_install", "CompatDB.prc");
+      extract_asset(e->app, session, "/app_install", "Preferences.prc");
+    }
+    vfs_close_session(session);
+  }
+
   debug(DEBUG_INFO, "Android", "libos_app_init");
   libos_app_init(0);
   debug(DEBUG_INFO, "Android", "libos_start");

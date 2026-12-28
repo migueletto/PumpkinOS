@@ -166,6 +166,8 @@ OS=wasm
 OSDEFS=-DSOEXT=\"$(SOEXT)\" -DWASM
 CC=emcc
 SLIM=1
+BUILTIN_FILEIO=1
+NO_NETWORK=1
 WASM=1
 CSTD=-std=gnu99
 
@@ -179,6 +181,8 @@ OSDEFS=$(MBITS) -DSOEXT=\"$(SOEXT)\" -nostdlib -nostartfiles -nodefaultlibs -fal
 # -fsanitize=alignment -fsanitize-undefined-trap-on-error: help debuging memory alignment faults
 CC=gcc
 SLIM=1
+BUILTIN_FILEIO=1
+NO_NETWORK=1
 BAREMETAL=1
 
 else ifeq ($(OSNAME),Haiku)
@@ -198,7 +202,7 @@ endif
 ifeq ($(TYPE),release)
 OPTIMIZATION=-O3 -g
 HEAP_DEBUG=-DHEAP_DEBUG
-MUTE_DEBUG=-DMUTE_DEBUG
+#MUTE_DEBUG=-DMUTE_DEBUG
 MUTE_MONITOR=-DMUTE_MONITOR
 STRIP=strip
 else
@@ -227,10 +231,8 @@ ifdef SLIM
 NO_MATH=1
 NO_DLIB=1
 NO_PTHREAD=1
-NO_NETWORK=1
 NO_SCRIPT=1
 NO_PROCESS=1
-BUILTIN_FILEIO=1
 BUILTIN_ALLOC=1
 BUILTIN_STRING=1
 BUILTIN_STRTOD=1

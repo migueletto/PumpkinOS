@@ -66,7 +66,11 @@ EXTRA_MODULES=libfatfs wasm
 
 else ifeq ($(OSNAME),Android)
 
+ifdef BUILTIN_FILEIO
 EXTRA_MODULES=libfatfs android
+else
+endif
+EXTRA_MODULES=android
 
 endif
 

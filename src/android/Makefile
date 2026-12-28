@@ -2,7 +2,10 @@ include ../common.mak
 
 CUSTOMFLAGS=-I$(SRC)/libfatfs
 OBJS=main.o android_native_app_glue.o
-LIBS=$(BIN)/libpumpkin.a $(BIN)/libpit.a $(BIN)/libos.a $(BIN)/libfatfs.a
+LIBS=$(BIN)/libpumpkin.a $(BIN)/libpit.a $(BIN)/libos.a
+ifdef BUILTIN_FILEIO
+LIBS+=$(BIN)/libfatfs.a
+endif
 LDFLAGS=-shared -u ANativeActivity_onCreate -landroid -llog -lEGL -lGLESv3 -lm
 
 BUILD_TOOLS ?= $(SDK)/build-tools/34.0.0
@@ -15,16 +18,20 @@ ADB         := $(SDK)/platform-tools/adb
 BUILD       := .
 LIB_DIR     := $(BUILD)/apk/lib/arm64-v8a
 KEYSTORE    := $(BUILD)/debug.keystore
+ASSETS      := $(BUILD)/assets
+RES         := $(BUILD)/res
 
 $(BUILD)/app.apk: $(BUILD)/unaligned.apk $(KEYSTORE)
 	@echo Building app.apk
 	@$(ZIPALIGN) -p -f 4 $(BUILD)/unaligned.apk $(BUILD)/aligned.apk
 	@$(APKSIGNER) sign --ks $(KEYSTORE) --ks-pass pass:android --out $@ $(BUILD)/aligned.apk
 
-$(BUILD)/unaligned.apk: AndroidManifest.xml $(LIB_DIR)/libmain.so
+$(BUILD)/unaligned.apk: AndroidManifest.xml $(LIB_DIR)/libmain.so $(wildcard $(VFS)/app_install/*.prc)
 	@echo Building unaligned.apk
-	@$(AAPT2) compile --dir res/ -o $(BUILD)/res/
-	@$(AAPT2) link -I $(PLATFORM) --manifest AndroidManifest.xml $(BUILD)/res/*.flat -o $@
+	@mkdir -p $(ASSETS)
+	@cp $(VFS)/app_install/*.prc $(ASSETS)
+	@$(AAPT2) compile --dir $(RES) -o $(RES)
+	@$(AAPT2) link -I $(PLATFORM) --manifest AndroidManifest.xml -A $(ASSETS) -0 prc $(RES)/*.flat -o $@
 	@cd $(BUILD)/apk && zip -q -0 -r ../unaligned.apk lib/
 
 $(KEYSTORE):
@@ -49,5 +56,9 @@ run: $(BUILD)/app.apk
 	$(ADB) shell am start -n com.pumpkinos/android.app.NativeActivity
 
 clean:
-	@rm -f $(OBJS) $(LIB_DIR)/libmain.so $(BUILD)/app.apk $(BUILD)/aligned.apk $(BUILD)/unaligned.apk app.apk.idsig $(KEYSTORE)
+	@rm -f $(OBJS) $(LIB_DIR)/libmain.so $(BUILD)/app.apk $(BUILD)/aligned.apk $(BUILD)/unaligned.apk app.apk.idsig $(RES)/*.flat
 	@rm -rf $(BUILD)/apk
+	@rm -rf $(ASSETS)
+
+keyclean:
+	@rm -f $(KEYSTORE)

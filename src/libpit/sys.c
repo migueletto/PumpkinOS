@@ -587,10 +587,10 @@ int sys_errno(void) {
   return err;
 #elif defined(BAREMETAL)
   return 0;
-#elif defined(ANDROID)
-  return 0;
 #elif defined(WASM)
   return 0;
+#elif defined(ANDROID)
+  return errno;
 #else
   return errno;
 #endif
@@ -598,8 +598,6 @@ int sys_errno(void) {
 
 void sys_strerror(int err, char *msg, int len) {
 #if defined(BAREMETAL)
-  msg[0] = 0;
-#elif defined(ANDROID)
   msg[0] = 0;
 #elif defined(WASM)
   msg[0] = 0;
@@ -615,6 +613,8 @@ void sys_strerror(int err, char *msg, int len) {
     if (msg[i] != ' ') break;
     msg[i] = 0;
   }
+#elif defined(ANDROID)
+  strerror_r(err, msg, len);
 #else
   strerror_r(err, msg, len);
 #endif

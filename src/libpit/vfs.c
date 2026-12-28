@@ -395,6 +395,7 @@ int vfs_mkdir(vfs_session_t *session, char *path) {
     xfree(abspath);
     return -1;
   }
+  debug(DEBUG_TRACE, "VFS", "find \"%s\" (%d)", &abspath[pos], pos);
 
   r = mount->callback.mkdir ? mount->callback.mkdir(&abspath[pos], mount->data) : -1;
   mutex_unlock(mutex);
