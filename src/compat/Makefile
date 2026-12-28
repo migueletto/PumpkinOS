@@ -12,4 +12,4 @@ CompatDB.prc:
 
 
 clean:
-	@rm -f $(PROGRAM).prc
+	@rm -f $(PROGRAM).prc $(PRC)
