@@ -18,6 +18,7 @@
 #include "debug.h"
 
 #define MAX_EVENTS 16
+#define MAX_KEYS   16
 
 static void callback(int pe, void *data);
 extern void malloc_init(void);
@@ -52,11 +53,17 @@ struct texture_t {
 };
 
 typedef struct {
+  int code, x, y, w, h, down;
+} keydef_t;
+
+typedef struct {
   Engine *e;
   int width, height, spixel, updated;
   int fb_width, fb_height;
   uint16_t x, y;
   uint32_t buttons;
+  keydef_t keys[MAX_KEYS];
+  int nkeys;
 } android_window_t;
 
 static void init_egl(Engine *e) {
@@ -174,18 +181,24 @@ static int get_event(Engine *e, int *arg1, int *arg2, int *arg3) {
 
 static int32_t handle_input(struct android_app *app, AInputEvent *event) {
   if (AInputEvent_getType(event) == AINPUT_EVENT_TYPE_MOTION) {
-    int32_t action = AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK;
-    int32_t x = (int32_t)AMotionEvent_getX(event, 0);
-    int32_t y = (int32_t)AMotionEvent_getY(event, 0);
+
+    int32_t rawAction = AMotionEvent_getAction(event);
+    int32_t action = rawAction & AMOTION_EVENT_ACTION_MASK;
+    int32_t index = (rawAction & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
+    int32_t id = AMotionEvent_getPointerId(event, index);
+    int32_t x = (int32_t)AMotionEvent_getX(event, index);
+    int32_t y = (int32_t)AMotionEvent_getY(event, index);
     Engine *e = (Engine *)app->userData;
-    debug(DEBUG_TRACE, "Android", "handle input action %d at %d,%d", action, x, y);
+    debug(DEBUG_TRACE, "Android", "handle input action=%d index=%d id=%d at %d,%d", action, index, id, x, y);
 
     switch (action) {
       case AMOTION_EVENT_ACTION_DOWN:
+      case AMOTION_EVENT_ACTION_POINTER_DOWN:
         if (x >= e->offset_x && y >= e->offset_y && x < e->max_x && y < e->max_y) {
           x = (x - e->offset_x) / e->scale;
           y = (y - e->offset_y) / e->scale;
-          put_event(e, WINDOW_BUTTONDOWN, x, y, 0);
+          debug(DEBUG_TRACE, "Android", "action %s id=%d %d,%d", action == AMOTION_EVENT_ACTION_DOWN ? "down" : "pointer_down", id, x, y);
+          put_event(e, WINDOW_BUTTONDOWN, x, y, id);
         }
         return 1;
 
@@ -198,10 +211,12 @@ static int32_t handle_input(struct android_app *app, AInputEvent *event) {
         return 1;
 
       case AMOTION_EVENT_ACTION_UP:
+      case AMOTION_EVENT_ACTION_POINTER_UP:
         if (x >= e->offset_x && y >= e->offset_y && x < e->max_x && y < e->max_y) {
           x = (x - e->offset_x) / e->scale;
           y = (y - e->offset_y) / e->scale;
-          put_event(e, WINDOW_BUTTONUP, x, y, 0);
+          debug(DEBUG_TRACE, "Android", "action %s id=%d %d,%d", action == AMOTION_EVENT_ACTION_UP ? "up" : "pointer_up", id, x, y);
+          put_event(e, WINDOW_BUTTONUP, x, y, id);
         }
         return 1;
 
@@ -475,10 +490,39 @@ static void android_status(window_t *_window, int *x, int *y, int *buttons) {
   if (buttons) *buttons = window->buttons;
 }   
     
+static int check_key(android_window_t *window, int *x, int *y, int id, int *ev) {
+  int i, r = 0;
+
+  for (i = 0; i < window->nkeys; i++) {
+    if (*x >= window->keys[i].x && *x < window->keys[i].x + window->keys[i].w &&
+        *y >= window->keys[i].y && *y < window->keys[i].y + window->keys[i].h) {
+
+      if (!window->keys[i].down && *ev == WINDOW_BUTTONDOWN) {
+        window->keys[i].down = 1;
+        *x = window->keys[i].code;
+        *y = 0;
+        *ev = WINDOW_KEYDOWN;
+        debug(DEBUG_TRACE, "Android", "key down %d", window->keys[i].code);
+        r = 1;
+      } else if (window->keys[i].down && *ev == WINDOW_BUTTONUP) {
+        window->keys[i].down = 0;
+        *x = window->keys[i].code;
+        *y = 0;
+        *ev = WINDOW_KEYUP;
+        debug(DEBUG_TRACE, "Android", "key up %d", window->keys[i].code);
+        r = 1;
+      }
+      break;
+    }
+  }
+
+  return r;
+}
+
 static int android_event2(window_t *_window, int wait, int *arg1, int *arg2) {
   android_window_t *window = (android_window_t *)_window;
   struct android_poll_source *source;
-  int events, r = 0;
+  int events, arg3, r = 0;
 
   if (window) {
     if (!window->e->active) wait = -1;
@@ -493,39 +537,61 @@ static int android_event2(window_t *_window, int wait, int *arg1, int *arg2) {
       wait = 0; 
     }
 
-    r = get_event(window->e, arg1, arg2, NULL);
+    r = get_event(window->e, arg1, arg2, &arg3);
     switch (r) {
       case WINDOW_MOTION:
         window->x = *arg1;
         window->y = *arg2;
         break;
       case WINDOW_BUTTONDOWN:
-        window->x = *arg1;
-        window->y = *arg2;
-        *arg1 = 1;
-        *arg2 = 1; // single click
-        window->buttons |= 1;
-        debug(DEBUG_INFO, "Android", "button down at %d,%d", window->x, window->y);
+        if (check_key(window, arg1, arg2, arg3, &r) == 0) {
+          window->x = *arg1;
+          window->y = *arg2;
+          *arg1 = 1;
+          *arg2 = 1; // single click
+          window->buttons |= 1;
+          debug(DEBUG_TRACE, "Android", "button down at %d,%d", window->x, window->y);
+        }
         break;
       case WINDOW_BUTTONUP:
-        window->x = *arg1;
-        window->y = *arg2;
-        *arg1 = 1;
-        *arg2 = 1; // single click
-        window->buttons &= ~1;
-        debug(DEBUG_INFO, "Android", "button up at %d,%d", window->x, window->y);
+        if (check_key(window, arg1, arg2, arg3, &r) == 0) {
+          window->x = *arg1;
+          window->y = *arg2;
+          *arg1 = 1;
+          *arg2 = 1; // single click
+          window->buttons &= ~1;
+          debug(DEBUG_TRACE, "Android", "button up at %d,%d", window->x, window->y);
+        }
         break;
       case -1:
         *arg1 = 1;
         *arg2 = 1; // single click
         window->buttons &= ~1;
-        debug(DEBUG_INFO, "Android", "button cancel at %d,%d", window->x, window->y);
+        debug(DEBUG_TRACE, "Android", "button cancel at %d,%d", window->x, window->y);
         r = WINDOW_BUTTONUP;
         break;
       default:
         r = 0;
         break;
     }
+  }
+
+  return r;
+}
+
+static int android_defkey(window_t *_window, int code, int x, int y, int w, int h) {
+  android_window_t *window = (android_window_t *)_window;
+  int r = -1;
+
+  if (window->nkeys < MAX_KEYS) {
+    debug(DEBUG_INFO, "Android", "define key %d %d,%d,%d,%d", code, x, y, w, h);
+    window->keys[window->nkeys].code = code;
+    window->keys[window->nkeys].x = x;
+    window->keys[window->nkeys].y = y;
+    window->keys[window->nkeys].w = w;
+    window->keys[window->nkeys].h = h;
+    window->nkeys++;
+    r = 0;
   }
 
   return r;
@@ -544,7 +610,7 @@ static int extract_asset(struct android_app *app, vfs_session_t *session, const 
     if ((f = vfs_open(session, path, VFS_TRUNC | VFS_WRITE)) != NULL) {
       error = 0;
       while ((n = AAsset_read(asset, buf, sizeof(buf))) > 0) {
-        debug(DEBUG_INFO, "Android", "copying %d bytes", n);
+        debug(DEBUG_TRACE, "Android", "copying %d bytes", n);
         if (vfs_write(f, buf, n) != n) {
           debug(DEBUG_ERROR, "Android", "wrote less than %d bytes", n);
           error = 1;
@@ -577,6 +643,7 @@ static void callback(int pe, void *data) {
   window_provider.update_texture_rect = android_update_texture_rect;
   window_provider.status = android_status;
   window_provider.event2 = android_event2;
+  window_provider.defkey = android_defkey;
   window_provider.data = e;
   script_set_pointer(pe, WINDOW_PROVIDER, &window_provider);
 

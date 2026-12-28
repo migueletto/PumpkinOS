@@ -190,6 +190,11 @@ dia_t *dia_init(window_provider_t *wp, window_t *w, int encoding, int depth, int
     dia->xmax = dia->ymax = 0;
     dia->stroke_dirty = 0;
     dia->first = 1;
+
+    if (wp->defkey) {
+      wp->defkey(w, WINDOW_KEY_UP, 3 * dia->button_width, 320 + dia->alpha_height + dia->taskbar_height - dia->button_height, dia->button_width, dia->button_height / 2);
+      wp->defkey(w, WINDOW_KEY_DOWN, 3 * dia->button_width, 320 + dia->alpha_height + dia->taskbar_height - dia->button_height + dia->button_height / 2, dia->button_width, dia->button_height / 2);
+    }
   }
 
   return dia;
