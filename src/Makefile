@@ -66,11 +66,12 @@ EXTRA_MODULES=libfatfs wasm
 
 else ifeq ($(OSNAME),Android)
 
+UNICORN_MODULE=libunicorn
 ifdef BUILTIN_FILEIO
-EXTRA_MODULES=libfatfs android
+EXTRA_MODULES=$(UNICORN_MODULE) libfatfs android
 else
+EXTRA_MODULES=$(UNICORN_MODULE) android
 endif
-EXTRA_MODULES=android
 
 endif
 

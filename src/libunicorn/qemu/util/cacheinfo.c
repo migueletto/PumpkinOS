@@ -119,7 +119,7 @@ static void arch_cache_info(int *isize, int *dsize)
            but (at least under Linux) these are marked protected by the
            kernel.  However, CTR_EL0 contains the minimum linesize in the
            entire hierarchy, and is used by userspace cache flushing.  */
-        asm volatile("mrs\t%0, ctr_el0" : "=r"(ctr));
+        __asm__ __volatile__("mrs\t%0, ctr_el0" : "=r"(ctr));
         if (*isize == 0) {
             *isize = 4 << (ctr & 0xf);
         }

@@ -2798,7 +2798,7 @@ static Boolean MainFormHandleEvent(EventPtr event) {
       UpdateStatus(frm, data, true);
 
       if (!data->armPluginWarning) {
-#if !defined(SLIM)
+#if defined(LINUX) || defined(WINDOWS)
         if (pumpkin_get_plugin(armPluginType, sysAnyPluginId) == NULL) {
           FrmAlert(ArmEmulatorAlert);
         }

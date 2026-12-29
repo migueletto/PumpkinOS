@@ -21,6 +21,13 @@ endif
 CUSTOMPFLAGS=-DCRDATE=$(CRDATE) -I./emulation -I./emulation/arm -I./emulation/darm -I./tos -Wno-multichar -I../libpit/custom_malloc/ -I../libemulation -DARMEMU -ffreestanding \
     $(HEAP_DEBUG) $(LOGTRAP) $(GIT_COMMIT_ID) $(GIT_NOT_CLEAN) $(GIT_TAG_NAME)
 
+ifdef BUILTIN_UNICORN
+CUSTOMPFLAGS+=-I$(SRC)/libunicorn/include
+endif
+ifdef ANDROID
+CUSTOMPFLAGS+=-Dwchar_t=uint32_t
+endif
+
 GPSLIB_SOURCE=GPSLib68K.c
 
 GPDLIB_SOURCE=GPDLib.c
@@ -58,7 +65,7 @@ COMMAND=$(SRC)/Command
 COMMAND_SOURCE=$(COMMAND)/command.c $(COMMAND)/cmdeploy.c
 endif
 
-ifdef BUILTIN_UNICORNARM
+ifdef BUILTIN_UNICORN
 UNICORNARM=$(SRC)/UnicornArm
 UNICORNARM_SOURCE=$(UNICORNARM)/ucarm.c
 endif

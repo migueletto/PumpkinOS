@@ -11,21 +11,21 @@ typedef struct node {
   struct node *prev;
 } node_t;
 
-node_t *list_new(void);
+node_t *plist_new(void);
 
-node_t *list_add(node_t *list, void *element);
+node_t *plist_add(node_t *list, void *element);
 
-void list_append(node_t *list, void *element);
+void plist_append(node_t *list, void *element);
 
-node_t *list_remove(node_t *list, node_t *node);
+node_t *plist_remove(node_t *list, node_t *node);
 
-node_t *list_next(node_t *list);
+node_t *plist_next(node_t *list);
 
-void *list_element(node_t *list);
+void *lpist_element(node_t *list);
 
-void **list_array(node_t *list);
+void **plist_array(node_t *list);
 
-int list_empty(node_t *list);
+int plist_empty(node_t *list);
 
 #ifdef __cplusplus
 }

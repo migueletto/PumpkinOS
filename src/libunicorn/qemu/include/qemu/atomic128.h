@@ -116,7 +116,7 @@ static inline Int128 atomic16_read(Int128 *ptr)
     uint32_t tmp;
 
     /* The load must be paired with the store to guarantee not tearing.  */
-    asm("0: ldxp %[l], %[h], %[mem]\n\t"
+    __asm__("0: ldxp %[l], %[h], %[mem]\n\t"
         "stxp %w[tmp], %[l], %[h], %[mem]\n\t"
         "cbnz %w[tmp], 0b"
         : [mem] "+m"(*ptr), [tmp] "=r"(tmp), [l] "=r"(l), [h] "=r"(h));
@@ -130,7 +130,7 @@ static inline void atomic16_set(Int128 *ptr, Int128 val)
     uint64_t t1, t2;
 
     /* Load into temporaries to acquire the exclusive access lock.  */
-    asm("0: ldxp %[t1], %[t2], %[mem]\n\t"
+    __asm__("0: ldxp %[t1], %[t2], %[mem]\n\t"
         "stxp %w[t1], %[l], %[h], %[mem]\n\t"
         "cbnz %w[t1], 0b"
         : [mem] "+m"(*ptr), [t1] "=&r"(t1), [t2] "=&r"(t2)

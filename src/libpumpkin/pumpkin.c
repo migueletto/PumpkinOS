@@ -529,6 +529,17 @@ void pumpkin_enum_plugins(UInt32 type, void (*callback)(pumpkin_plugin_t *plugin
 }
 
 void pumpkin_load_plugins(void) {
+#if defined(NO_DLIB)
+#if defined(ANDROID)
+  pluginMainF pluginMain;
+  UInt32 type, id;
+  extern pluginMainF UnicornPluginInit(UInt32 *type, UInt32 *id);
+
+  if ((pluginMain = UnicornPluginInit(&type, &id)) != NULL) {
+    pumpkin_register_plugin(type, id, pluginMain);
+  }
+#endif
+#else
   DmSearchStateType stateInfo;
   UInt32 type, id;
   UInt16 cardNo;
@@ -558,6 +569,7 @@ void pumpkin_load_plugins(void) {
       DmCloseDatabase(dbRef);
     }
   }
+#endif
 }
 
 /*

@@ -1,7 +1,19 @@
-INCS=-I. -Iglib_compat -Iqemu -Iqemu/include -Iinclude -Iqemu/tcg -Iqemu/tcg/i386 -include arm.h -Iqemu/target/arm
+include ../common.mak
 
-CUSTOMFLAGS=-mcx16 -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE -DNEED_CPU_H -DNDEBUG -Wstrict-prototypes -Wredundant-decls -fno-strict-aliasing -fno-common -fwrapv -DUNICORN_HAS_ARM -Wexpansion-to-defined -Wendif-labels -Wno-shift-negative-value -Wno-missing-include-dirs -Wempty-body -Wnested-externs -Wformat-security -Wformat-y2k -Winit-self -Wignored-qualifiers -Wold-style-declaration -Wold-style-definition -Wtype-limits -fvisibility=hidden $(INCS)
+INCS=-I. -Iglib_compat -Iqemu -Iqemu/include -Iinclude -Iqemu/tcg -include arm.h -Iqemu/target/arm
+ifeq ($(SYS_CPU),2)
+INCS+=-Iqemu/tcg/i386
+else ifeq ($(SYS_CPU),1)
+INCS+=-Iqemu/tcg/aarch64
+endif
+
+CUSTOMFLAGS=-D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE -DNEED_CPU_H -DNDEBUG -Wstrict-prototypes -Wredundant-decls -fno-strict-aliasing -fno-common -fwrapv -DUNICORN_HAS_ARM -Wexpansion-to-defined -Wendif-labels -Wno-shift-negative-value -Wno-missing-include-dirs -Wempty-body -Wnested-externs -Wformat-security -Wformat-y2k -Winit-self -Wignored-qualifiers -Wold-style-definition -Wtype-limits -fvisibility=hidden $(INCS)
 # -DUNICORN_LOGGING
+ifeq ($(SYS_CPU),2)
+CUSTOMFLAGS+=-mcx16 -Wold-style-declaration
+else ifeq ($(SYS_CPU),1)
+CUSTOMFLAGS+=-Wno-typedef-redefinition -Dwchar_t=uint32_t
+endif
 
 GLIB_SOURCE=glib_compat/glib_compat.c glib_compat/gtestutils.c glib_compat/garray.c glib_compat/gtree.c glib_compat/grand.c glib_compat/glist.c glib_compat/gmem.c glib_compat/gpattern.c glib_compat/gslice.c
 
@@ -10,8 +22,6 @@ QEMU_SOURCE=qemu/util/bitmap.c qemu/util/bitops.c qemu/util/crc32c.c qemu/util/c
 SOURCE=$(GLIB_SOURCE) $(QEMU_SOURCE) uc.c list.c
 
 PROGRAM=libunicorn
-
-include ../common.mak
 
 OBJS=$(SOURCE:%.c=%.o)
 ARCMD=$(AR) -cr

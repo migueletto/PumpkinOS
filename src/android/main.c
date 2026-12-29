@@ -251,7 +251,9 @@ void android_main(struct android_app *app) {
   argv[4] = NULL;
 
   debug_setsyslevel(NULL, DEBUG_INFO);
+#if defined(BUILTIN_ALLOC)
   malloc_init();
+#endif
 #if defined(BUILTIN_FILEIO)
   disk_init();
 #endif
@@ -519,22 +521,33 @@ static int check_key(android_window_t *window, int *x, int *y, int id, int *ev) 
   return r;
 }
 
-static int android_event2(window_t *_window, int wait, int *arg1, int *arg2) {
+static int android_poll(window_t *_window, int wait) {
   android_window_t *window = (android_window_t *)_window;
   struct android_poll_source *source;
-  int events, arg3, r = 0;
+  int events, r = 0;
+
+  while (ALooper_pollOnce(wait, NULL, &events, (void**)&source) >= 0) {
+    if (source != NULL) source->process(window->e->app, source);
+    if (window->e->app->destroyRequested != 0) {
+      return -1;
+    }
+    wait = 0;
+  }
+
+  return r;
+}
+
+static int android_event2(window_t *_window, int wait, int *arg1, int *arg2) {
+  android_window_t *window = (android_window_t *)_window;
+  int arg3, r = 0;
 
   if (window) {
     if (!window->e->active) wait = -1;
 
-    while (ALooper_pollOnce(wait, NULL, &events, (void**)&source) >= 0) {
-      if (source != NULL) source->process(window->e->app, source);
-      if (window->e->app->destroyRequested != 0) {
-        debug(DEBUG_INFO, "Android", "destroyRequested");
-        finish_egl(window->e, 1);
-        return -1;
-      }
-      wait = 0; 
+    if (android_poll(_window, wait) == -1) {
+      debug(DEBUG_INFO, "Android", "destroyRequested");
+      finish_egl(window->e, 1);
+      return -1;
     }
 
     r = get_event(window->e, arg1, arg2, &arg3);

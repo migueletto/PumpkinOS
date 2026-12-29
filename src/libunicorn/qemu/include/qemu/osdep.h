@@ -115,6 +115,10 @@ struct uc_struct;
 #include "sys/mman.h"
 #endif
 
+#ifdef ANDROID
+#include <sys/mman.h>
+#endif
+
 /*
  * Only allow MAP_JIT for Mojave or later.
  * 

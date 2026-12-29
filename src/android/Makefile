@@ -2,7 +2,7 @@ include ../common.mak
 
 CUSTOMFLAGS=-I$(SRC)/libfatfs
 OBJS=main.o android_native_app_glue.o
-LIBS=$(BIN)/libpumpkin.a $(BIN)/libpit.a $(BIN)/libos.a
+LIBS=$(BIN)/libpumpkin.a $(BIN)/libpit.a $(BIN)/libos.a $(SRC)/libunicorn/libunicorn.a
 ifdef BUILTIN_FILEIO
 LIBS+=$(BIN)/libfatfs.a
 endif
@@ -54,6 +54,8 @@ android_native_app_glue.o: $(GLUE_DIR)/android_native_app_glue.c
 run: $(BUILD)/app.apk
 	$(ADB) install -r $<
 	$(ADB) shell am start -n com.pumpkinos/android.app.NativeActivity
+	$(ADB) logcat -c
+	$(ADB) logcat PumpkinOS:V *:S
 
 clean:
 	@rm -f $(OBJS) $(LIB_DIR)/libmain.so $(BUILD)/app.apk $(BUILD)/aligned.apk $(BUILD)/unaligned.apk app.apk.idsig $(RES)/*.flat

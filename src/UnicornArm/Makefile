@@ -58,6 +58,11 @@ UNICORN_LIB=-L$(UNICORN)/build -lunicorn
 endif
 endif
 
+ifeq ($(OSNAME),Android)
+UNICORN_INC=-I$(SRC)/libunicorn/include -Dwchar_t=uint32_t
+UNICORN_LIB=$(SRC)/libunicorn/libunicorn.a
+endif
+
 SOURCE=ucarm.c
 APPNAME=UnicornArm
 APPID=ucAr
