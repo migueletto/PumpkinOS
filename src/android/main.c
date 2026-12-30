@@ -5,6 +5,7 @@
 #include <android/input.h>
 #include <android_native_app_glue.h>
 #include <android/asset_manager.h>
+#include <android/configuration.h>
 
 #include "sys.h"
 #include "main.h"
@@ -247,7 +248,7 @@ static void wait_app_window(Engine *e, int wait) {
 }
 
 void android_main(struct android_app *app) {
-  char *argv[5];
+  char *argv[5], country[8], language[8];
   Engine e;
 
   argv[0] = "pit";
@@ -299,6 +300,13 @@ void android_main(struct android_app *app) {
     }
   }
 #endif
+
+  sys_memset(country, 0, sizeof(country));
+  sys_memset(language, 0, sizeof(language));
+  AConfiguration_getCountry(app->config, country);
+  AConfiguration_getLanguage(app->config, language);
+  sys_set_country(country);
+  sys_set_language(language);
 
   wait_app_window(&e, 1);
   pit_main(4, argv, callback, &e);

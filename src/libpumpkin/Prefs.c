@@ -137,6 +137,7 @@ static void initPrefs(SystemPreferencesType *prefs) {
   systemLocale.language = lmAnyLanguage;
   found = false;
 
+  MemSet(country, sizeof(country), 0);
   if (sys_country(country, sizeof(country)) == 0) {
     debug(DEBUG_INFO, PALMOS_MODULE, "host country is \"%s\"", country);
     n = mapCountry(country);
@@ -150,6 +151,7 @@ static void initPrefs(SystemPreferencesType *prefs) {
     debug(DEBUG_ERROR, PALMOS_MODULE, "host country information not available");
   }
 
+  MemSet(language, sizeof(language), 0);
   if (sys_language(language, sizeof(language)) == 0) {
     debug(DEBUG_INFO, PALMOS_MODULE, "host language is \"%s\"", language);
     n = mapLanguage(language);

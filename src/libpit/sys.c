@@ -476,6 +476,19 @@ A name starts with an ISO 639-1 lowercase two-letter language code, or an ISO 63
 Optionally, a dot . follows the name of the character encoding such as UTF-8, or ISO-8859-1, and the @ sign followed by the name of a variant. For example, the name en_IE.UTF-8@euro describes the setup for an English system for Ireland with UTF-8 character encoding, and the Euro as the currency symbol.
 */
 
+#if defined(ANDROID)
+static char s_country[8];
+static char s_language[8];
+
+void sys_set_country(char *country) {
+  sys_strncpy(s_country, country, sizeof(s_country)-1);
+}
+
+void sys_set_language(char *language) {
+  sys_strncpy(s_language, language, sizeof(s_language)-1);
+}
+#endif
+
 int sys_country(char *country, int len) {
   int r = -1;
 
@@ -486,6 +499,9 @@ int sys_country(char *country, int len) {
     sys_strncpy(country, buf, len-1);
     r = 0;
   }
+#elif defined(ANDROID)
+  sys_strncpy(country, s_country, len-1);
+  r = 0;
 #else
   char *s, *p, buf[32];
   if ((s = sys_getenv("LANG")) != NULL) {
@@ -523,6 +539,9 @@ int sys_language(char *language, int len) {
     sys_strncpy(language, buf, len-1);
     r = 0;
   }
+#elif defined(ANDROID)
+  sys_strncpy(language, s_language, len-1);
+  r = 0;
 #else
   char *s, *p, buf[32];
   if ((s = sys_getenv("LANG")) != NULL) {

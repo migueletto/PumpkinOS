@@ -146,6 +146,10 @@ int sys_timeofday(sys_timeval_t *tv);
 
 char *sys_getenv(char *name);
 
+void sys_set_country(char *country);
+    
+void sys_set_language(char *language);
+
 int sys_country(char *country, int len);
 
 int sys_language(char *language, int len);
