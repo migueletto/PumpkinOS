@@ -74,7 +74,11 @@
 #define FONT_DOUBLE_BASE 9000
 #define FONT_LOW_BASE    9100
 
+#if defined(ANDROID)
+#define CRASH_LOG   "/crash.log"
+#else
 #define CRASH_LOG   "crash.log"
+#endif
 
 #define PUMPKIN_USER_AGENT  PUMPKINOS
 #define PUMPKIN_SERVER_NAME PUMPKINOS
