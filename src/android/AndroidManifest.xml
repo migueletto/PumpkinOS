@@ -16,6 +16,7 @@
       android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
       android:screenOrientation="portrait"
       android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+      android:excludeFromRecents="true"
       android:exported="true">
       <meta-data
         android:name="android.app.lib_name"

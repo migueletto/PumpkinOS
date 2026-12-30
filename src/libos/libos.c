@@ -362,10 +362,11 @@ static int libos_start(int pe) {
 }
 
 #ifdef NO_DLIB
-int libos_app_init(int pe) {
+int libos_app_init(int pe)
 #else
-static int libos_app_init(int pe) {
+static int libos_app_init(int pe)
 #endif
+{
   window_provider_t *wp;
   audio_provider_t *ap;
   bt_provider_t *bt;
@@ -379,7 +380,12 @@ static int libos_app_init(int pe) {
   return script_push_boolean(pe, pumpkin_global_init(script_get_engine(pe), wp, ap, bt, gps_parse_line) == 0);
 }
 
-static int libos_app_finish(int pe) {
+#ifdef NO_DLIB
+int libos_app_finish(int pe)
+#else
+static int libos_app_finish(int pe)
+#endif
+{
   return script_push_boolean(pe, pumpkin_global_finish() == 0);
 }
 

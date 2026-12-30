@@ -23,6 +23,7 @@
 static void callback(int pe, void *data);
 extern void malloc_init(void);
 extern int libos_app_init(int pe);
+extern int libos_app_finish(int pe);
 extern int libos_start(int pe);
 extern void pumpkin_update_single_app(int fullrefresh);
 
@@ -107,6 +108,10 @@ static void init_egl(Engine *e) {
 }
 
 static void finish_egl(Engine *e, int finish) {
+  glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+  glClear(GL_COLOR_BUFFER_BIT);
+  eglSwapBuffers(e->display, e->surface);
+
   if (e->display != EGL_NO_DISPLAY) {
     eglMakeCurrent(e->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     e->display = EGL_NO_DISPLAY;
@@ -228,15 +233,16 @@ static int32_t handle_input(struct android_app *app, AInputEvent *event) {
   return 0;
 }
 
-static void wait_app_window(Engine *e) {
+static void wait_app_window(Engine *e, int wait) {
   struct android_poll_source *source;
   int events, r;
 
   for (;;) {
-    if (e->app->window) break;
+    if (wait && e->app->window) break;
     if ((r = ALooper_pollOnce(-1, NULL, &events, (void **)&source)) < 0) break;
     if (r == 0) continue;
     if (source) source->process(e->app, source);
+    if (e->app->destroyRequested != 0) break;
   }
 }
 
@@ -294,8 +300,11 @@ void android_main(struct android_app *app) {
   }
 #endif
 
-  wait_app_window(&e);
+  wait_app_window(&e, 1);
   pit_main(4, argv, callback, &e);
+  libos_app_finish(0);
+  ANativeActivity_finish(app->activity);
+  wait_app_window(&e, 0);
 }
 
 static window_t *android_create(int encoding, int *width, int *height, int xfactor, int yfactor, int rotate, int fullscreen, int software, char *driver, void *data) {
