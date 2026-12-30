@@ -145,6 +145,8 @@ static const dynamic_form_item_t rsrcFilterItems[] = {
 static Boolean ItemsGadgetCallback(FormGadgetTypeInCallback *gad, UInt16 cmd, void *param);
 static void UpdateStatus(FormPtr frm, launcher_data_t *data, Boolean title);
 
+static launcher_data_t global_data;
+
 static void ErrorDialog(char *msg, Err err, UInt16 num) {
   char cod[64], s[8];
 
@@ -1590,7 +1592,7 @@ static Boolean ItemsGadgetCallback(FormGadgetTypeInCallback *gad, UInt16 cmd, vo
     return true;
   }
 
-  data = pumpkin_get_data();
+  data = pumpkin_get_mode() == 0 ? pumpkin_get_data() : &global_data;
   bc = WinSetBackColor(UIColorGetTableEntryIndex(UIFormFill));
   tc = WinSetTextColor(UIColorGetTableEntryIndex(UIFieldText));
   fc = WinSetForeColor(UIColorGetTableEntryIndex(UIFieldText));
@@ -2552,7 +2554,7 @@ static void MenuEvent(UInt16 id, launcher_data_t *data) {
 
   switch (id) {
     case shutdownCmd:
- #if !defined(WASM)
+#if !defined(WASM)
       data->finish = true;
 #endif
       break;
@@ -2721,7 +2723,7 @@ static void resize(FormType *frm, launcher_data_t *data) {
 }
 
 static Boolean WidgetDialogEventHandler(EventType *event) {
-  launcher_data_t *data = pumpkin_get_data();
+  launcher_data_t *data = pumpkin_get_mode() == 0 ? pumpkin_get_data() : &global_data;
   UInt16 i = data->currentWidget;
   Boolean handled;
 
@@ -2752,7 +2754,7 @@ static Boolean MainFormHandleEvent(EventPtr event) {
   UInt32 i;
   Boolean handled;
 
-  data = pumpkin_get_data();
+  data = pumpkin_get_mode() == 0 ? pumpkin_get_data() : &global_data;
   handled = false;
 
   switch (event->eType) {
@@ -2967,7 +2969,7 @@ static void deploy_callback(void *data, char *msg) {
 }
 
 static void CheckNotifications(void) {
-  launcher_data_t *data = pumpkin_get_data();
+  launcher_data_t *data = pumpkin_get_mode() == 0 ? pumpkin_get_data() : &global_data;
   Boolean deploy = false, reload = false, updateTime = false;
   Boolean appCrashed = false, appQuit = false;
   ProgressPtr prg;
@@ -3043,7 +3045,7 @@ static void EventLoop(launcher_data_t *data) {
     if (MenuHandleEvent(NULL, &event, &err)) continue;
     if (ApplicationHandleEvent(&event)) continue;
     FrmDispatchEvent(&event);
-#if !defined(WASM)
+#if !defined(WASM) && !defined(ANDROID)
     if (event.eType == appStopEvent) break;
 #endif
   } while (!data->finish);
@@ -3052,7 +3054,7 @@ static void EventLoop(launcher_data_t *data) {
 }
 
 static Err LauncherNotificationHandler(SysNotifyParamType *notifyParamsP) {
-  launcher_data_t *data = pumpkin_get_data();
+  launcher_data_t *data = pumpkin_get_mode() == 0 ? pumpkin_get_data() : &global_data;
   SysNotifyDBCreatedType *dbCreated;
   SysNotifyDBDeletedType *dbDeleted;
   SysNotifyAppLaunchOrQuitType *launch;
@@ -3321,8 +3323,13 @@ UInt32 PilotMain(UInt16 cmd, MemPtr cmdPBP, UInt16 launchFlags)
       break;
   }
 
-  data = pumpkin_heap_alloc(sizeof(launcher_data_t), "LauncherData");
-  pumpkin_set_data(data);
+  if (pumpkin_get_mode() == 0) {
+    data = pumpkin_heap_alloc(sizeof(launcher_data_t), "LauncherData");
+    pumpkin_set_data(data);
+  } else {
+    data = &global_data;
+    sys_memset(data, 0, sizeof(launcher_data_t));
+  }
   data->mutex = mutex_create("launcher");
   data->lastMinute = -1;
   data->mode = launcher_app;
