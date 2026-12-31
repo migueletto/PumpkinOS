@@ -74,11 +74,7 @@
 #define FONT_DOUBLE_BASE 9000
 #define FONT_LOW_BASE    9100
 
-#if defined(ANDROID)
-#define CRASH_LOG   "/crash.log"
-#else
 #define CRASH_LOG   "crash.log"
-#endif
 
 #define PUMPKIN_USER_AGENT  PUMPKINOS
 #define PUMPKIN_SERVER_NAME PUMPKINOS
@@ -689,7 +685,6 @@ int pumpkin_global_init(script_engine_t *engine, window_provider_t *wp, audio_pr
   MemHandle h;
   UInt16 num, count, id;
   UInt32 size, *p;
-  int fd;
 
   sys_memset(&pumpkin_module, 0, sizeof(pumpkin_module_t));
 
@@ -736,12 +731,15 @@ int pumpkin_global_init(script_engine_t *engine, window_provider_t *wp, audio_pr
 
   if (ap && ap->mixer_init) ap->mixer_init();
 
+#if !defined(ANDROID)
+  int fd;
   if ((fd = sys_open(CRASH_LOG, SYS_WRITE)) == -1) {
     fd = sys_create(CRASH_LOG, SYS_WRITE, 0644);
   }
   if (fd != -1) {
     sys_close(fd);
   }
+#endif
 
   if ((dbID = DmFindDatabase(0, TRAPS_DB)) == 0) {
     DmCreateDatabase(0, TRAPS_DB, sysFileCSystem, sysFileTTraps, true);
@@ -4286,7 +4284,7 @@ uint32_t pumpkin_get_taskid(void) {
 
 uint16_t pumpkin_get_app_locale(void) {
   pumpkin_task_t *task = (pumpkin_task_t *)thread_get(task_key);
-  return task ? task->locale : 0xffff;
+  return task && pumpkin_module.mode == 0 ? task->locale : 0xffff;
 }
 
 LocalID pumpkin_get_app_localid(void) {
@@ -5168,8 +5166,7 @@ void pumpkin_set_size(uint32_t creator, uint16_t width, uint16_t height) {
 
 void pumpkin_crash_log(int code, char *msg) {
   uint32_t creator;
-  char *name, buf[256], st[8];
-  int fd;
+  char *name, st[8];
 
   creator = pumpkin_get_app_creator();
   name = pumpkin_get_app_name();
@@ -5177,8 +5174,11 @@ void pumpkin_crash_log(int code, char *msg) {
   pumpkin_id2s(creator, st);
   debug(DEBUG_INFO, "CRASH", "%s;%s;%d;%s", st, name, code, msg);
 
+#if !defined(ANDROID)
   if (mutex_lock(mutex) == 0) {
+    int fd;
     if ((fd = sys_open(CRASH_LOG, SYS_WRITE)) != -1) {
+      char buf[256];
       sys_seek(fd, 0, SYS_SEEK_END);
       sys_snprintf(buf, sizeof(buf)-1, "%s;%s;%d;%s\n", st, name, code, msg);
       sys_write(fd, (uint8_t *)buf, sys_strlen(buf));
@@ -5186,6 +5186,7 @@ void pumpkin_crash_log(int code, char *msg) {
     }
     mutex_unlock(mutex);
   }
+#endif
 }
 
 UInt32 pumpkin_s2id(UInt32 *ID, char *s) {
