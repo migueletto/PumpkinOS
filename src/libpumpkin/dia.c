@@ -192,8 +192,12 @@ dia_t *dia_init(window_provider_t *wp, window_t *w, int encoding, int depth, int
     dia->first = 1;
 
     if (wp->defkey) {
-      wp->defkey(w, WINDOW_KEY_UP, 3 * dia->button_width, 320 + dia->alpha_height + dia->taskbar_height - dia->button_height, dia->button_width, dia->button_height / 2);
-      wp->defkey(w, WINDOW_KEY_DOWN, 3 * dia->button_width, 320 + dia->alpha_height + dia->taskbar_height - dia->button_height + dia->button_height / 2, dia->button_width, dia->button_height / 2);
+      wp->defkey(w, WINDOW_KEY_F1,   1 * dia->button_width, dia->height - dia->button_height,     dia->button_width, dia->button_height);
+      wp->defkey(w, WINDOW_KEY_F2,   2 * dia->button_width, dia->height - dia->button_height,     dia->button_width, dia->button_height);
+      wp->defkey(w, WINDOW_KEY_UP,   3 * dia->button_width, dia->height - dia->button_height,     dia->button_width, dia->button_height / 2);
+      wp->defkey(w, WINDOW_KEY_DOWN, 3 * dia->button_width, dia->height - dia->button_height / 2, dia->button_width, dia->button_height / 2);
+      wp->defkey(w, WINDOW_KEY_F3,   4 * dia->button_width, dia->height - dia->button_height,     dia->button_width, dia->button_height);
+      wp->defkey(w, WINDOW_KEY_F4,   5 * dia->button_width, dia->height - dia->button_height,     dia->button_width, dia->button_height);
     }
   }
 
