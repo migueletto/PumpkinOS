@@ -2169,8 +2169,8 @@ uint64_t sys_time(void) {
   my_clock_gettime(CLOCK_REALTIME, &t);
   return t.tv_sec;
 #else
-  time_t t;
-  return time(&t);
+  time_t t = time(NULL);
+  return t < 0 ? 0 : (uint64_t)t;
 #endif
 }
 
