@@ -6,6 +6,7 @@
 #include <android_native_app_glue.h>
 #include <android/asset_manager.h>
 #include <android/configuration.h>
+#include <jni.h>
 
 #include "sys.h"
 #include "main.h"
@@ -27,6 +28,7 @@ extern int libos_app_init(int pe);
 extern int libos_app_finish(int pe);
 extern int libos_start(int pe);
 extern void pumpkin_update_single_app(int fullrefresh);
+extern void pumpkin_set_battery(int level);
 
 static window_provider_t window_provider;
 
@@ -66,6 +68,7 @@ typedef struct {
   uint32_t buttons;
   keydef_t keys[MAX_KEYS];
   int nkeys;
+  uint64_t last_battery_level;
 } android_window_t;
 
 static void init_egl(Engine *e) {
@@ -326,7 +329,6 @@ static window_t *android_create(int encoding, int *width, int *height, int xfact
       window->spixel = sizeof(uint32_t);
       window->x = window->width / 2;
       window->y = window->height / 2;
-      debug(DEBUG_ERROR, "Android", "window %dx%d", window->width, window->height);
 
       glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
       glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
@@ -509,27 +511,74 @@ static void android_status(window_t *_window, int *x, int *y, int *buttons) {
   if (buttons) *buttons = window->buttons;
 }   
     
-static int check_key(android_window_t *window, int *x, int *y, int id, int *ev) {
+static int get_battery_level(struct android_app *app) {
+  ANativeActivity *activity = app->activity;
+  JavaVM *vm = activity->vm;
+  JNIEnv *env;
+  int level, attached;
+  jobject context, bm;
+  jclass context_cls, bm_cls;
+  jmethodID get_sys_svc, get_int_prop;
+  jstring svc_name;
+  jint res;
+
+  env = NULL;
+  attached = 0;
+  res = (*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6);
+  if (res == JNI_EDETACHED) {
+    if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) {
+      return -1;
+    }
+    attached = 1;
+  } else if (res != JNI_OK) {
+    return -1;
+  }
+
+  context = activity->clazz;
+  context_cls = (*env)->GetObjectClass(env, context);
+
+  get_sys_svc = (*env)->GetMethodID(env, context_cls, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;");
+  svc_name = (*env)->NewStringUTF(env, "batterymanager");
+  bm = (*env)->CallObjectMethod(env, context, get_sys_svc, svc_name);
+
+  level = -1;
+  if (bm != NULL) {
+    bm_cls = (*env)->GetObjectClass(env, bm);
+    get_int_prop = (*env)->GetMethodID(env, bm_cls, "getIntProperty", "(I)I");
+    level = (int)(*env)->CallIntMethod(env, bm, get_int_prop, 4);
+    (*env)->DeleteLocalRef(env, bm_cls);
+    (*env)->DeleteLocalRef(env, bm);
+  }
+
+  (*env)->DeleteLocalRef(env, svc_name);
+  (*env)->DeleteLocalRef(env, context_cls);
+
+  if (attached) {
+    (*vm)->DetachCurrentThread(vm);
+  }
+
+  return level; // 0–100, or -1 if unavailable
+}
+
+static int check_key(android_window_t *window, int *x, int *y, int ev) {
   int i, r = 0;
 
   for (i = 0; i < window->nkeys; i++) {
     if (*x >= window->keys[i].x && *x < window->keys[i].x + window->keys[i].w &&
         *y >= window->keys[i].y && *y < window->keys[i].y + window->keys[i].h) {
 
-      if (!window->keys[i].down && *ev == WINDOW_BUTTONDOWN) {
+      if (!window->keys[i].down && ev == WINDOW_BUTTONDOWN) {
+        debug(DEBUG_TRACE, "Android", "key down %d", window->keys[i].code);
         window->keys[i].down = 1;
         *x = window->keys[i].code;
         *y = 0;
-        *ev = WINDOW_KEYDOWN;
-        debug(DEBUG_TRACE, "Android", "key down %d", window->keys[i].code);
-        r = 1;
-      } else if (window->keys[i].down && *ev == WINDOW_BUTTONUP) {
+        r = WINDOW_KEYDOWN;
+      } else if (window->keys[i].down && ev == WINDOW_BUTTONUP) {
+        debug(DEBUG_TRACE, "Android", "key up %d", window->keys[i].code);
         window->keys[i].down = 0;
         *x = window->keys[i].code;
         *y = 0;
-        *ev = WINDOW_KEYUP;
-        debug(DEBUG_TRACE, "Android", "key up %d", window->keys[i].code);
-        r = 1;
+        r = WINDOW_KEYUP;
       }
       break;
     }
@@ -541,7 +590,8 @@ static int check_key(android_window_t *window, int *x, int *y, int id, int *ev) 
 static int android_poll(window_t *_window, int wait) {
   android_window_t *window = (android_window_t *)_window;
   struct android_poll_source *source;
-  int events, r = 0;
+  uint64_t now;
+  int level, events, r = 0;
 
   while (ALooper_pollOnce(wait, NULL, &events, (void**)&source) >= 0) {
     if (source != NULL) source->process(window->e->app, source);
@@ -549,6 +599,15 @@ static int android_poll(window_t *_window, int wait) {
       return -1;
     }
     wait = 0;
+
+    now = sys_get_clock();
+    if ((now - window->last_battery_level) >= 300000) {
+      level = get_battery_level(window->e->app);
+      if (level >= 0) {
+        pumpkin_set_battery(level);
+      }
+      window->last_battery_level = now;
+    }
   }
 
   return r;
@@ -570,27 +629,35 @@ static int android_event2(window_t *_window, int wait, int *arg1, int *arg2) {
     r = get_event(window->e, arg1, arg2, &arg3);
     switch (r) {
       case WINDOW_MOTION:
-        window->x = *arg1;
-        window->y = *arg2;
+        if (*arg2 < window->height - 64) {
+          window->x = *arg1;
+          window->y = *arg2;
+        } else {
+          r = 0;
+        }
         break;
       case WINDOW_BUTTONDOWN:
-        if (check_key(window, arg1, arg2, arg3, &r) == 0) {
+        if (*arg2 < window->height - 64) {
           window->x = *arg1;
           window->y = *arg2;
           *arg1 = 1;
           *arg2 = 1; // single click
           window->buttons |= 1;
           debug(DEBUG_TRACE, "Android", "button down at %d,%d", window->x, window->y);
+        } else {
+          r = check_key(window, arg1, arg2, r);
         }
         break;
       case WINDOW_BUTTONUP:
-        if (check_key(window, arg1, arg2, arg3, &r) == 0) {
+        if (*arg2 < window->height - 64) {
           window->x = *arg1;
           window->y = *arg2;
           *arg1 = 1;
           *arg2 = 1; // single click
           window->buttons &= ~1;
           debug(DEBUG_TRACE, "Android", "button up at %d,%d", window->x, window->y);
+        } else {
+          r = check_key(window, arg1, arg2, r);
         }
         break;
       case -1:

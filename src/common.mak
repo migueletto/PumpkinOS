@@ -158,6 +158,7 @@ OS=Android
 OSDEFS=-DSOEXT=\"$(SOEXT)\" -DANDROID -I$(GLUE_DIR)
 CC=$(NDK)/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android$(ANDROID_API)-clang
 ANDROID=1
+BATTERY=1
 NO_DLIB=1
 NO_PTHREAD=1
 NO_SCRIPT=1
