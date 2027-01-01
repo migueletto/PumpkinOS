@@ -1698,7 +1698,7 @@ static int pumpkin_pilotmain(char *name, PilotMainF pilotMain, uint16_t code, la
   RegFlagsType *regRunFlagsP, regRunFlags;
   RegOsType *regOSP, regOS;
   LocalID oldDbID, dbID;
-  DmOpenRef dbRef;
+  DmOpenRef dbRef, oldDbRef;
   Boolean callNormal;
   UInt32 oldCreator, creator, regSize;
 
@@ -1707,6 +1707,7 @@ static int pumpkin_pilotmain(char *name, PilotMainF pilotMain, uint16_t code, la
       if (DmDatabaseInfo(0, dbID, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &creator) == errNone) {
         oldDbID = task->dbID;
         oldCreator = task->creator;
+        oldDbRef = task->dbRef;
         task->dbID = dbID;
         task->creator = creator;
         task->dbRef = dbRef;
@@ -1755,6 +1756,7 @@ static int pumpkin_pilotmain(char *name, PilotMainF pilotMain, uint16_t code, la
         if (!pumpkin_normal_launch(code) || pumpkin_module.mode != 0) {
           task->dbID = oldDbID;
           task->creator = oldCreator;
+          task->dbRef = oldDbRef;
         }
       }
       DmCloseDatabase(dbRef);
