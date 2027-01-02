@@ -360,8 +360,9 @@ static int android_render(window_t *_window) {
   android_window_t *window = (android_window_t *)_window;
 
   debug(DEBUG_ERROR, "Android", "render");
-  if (window && window->e && window->e->active && window->e->display && window->e->surface && window->e->app->window) {
+  if (window && window->updated && window->e && window->e->active && window->e->display && window->e->surface && window->e->app->window) {
     eglSwapBuffers(window->e->display, window->e->surface);
+    window->updated = 0;
   }
 
   return 0;
@@ -439,7 +440,6 @@ static int android_update_texture(window_t *_window, texture_t *texture, uint8_t
       }
       glBindTexture(GL_TEXTURE_2D, texture->tex);
       glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, texture->width, texture->height, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, raw);
-      window->updated = 1;
     }
     r = 0;
   }
@@ -462,7 +462,6 @@ static int android_update_texture_rect(window_t *_window, texture_t *texture, ui
       start_pixel = ((uint16_t *)src) + (ty * texture->width + tx);
       glTexSubImage2D(GL_TEXTURE_2D, 0, tx, ty, w, h, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, start_pixel);
       glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
-      window->updated = 1;
     }
     r = 0;
   }
@@ -470,12 +469,12 @@ static int android_update_texture_rect(window_t *_window, texture_t *texture, ui
   return r;
 }
 
-int android_draw_texture(window_t *_window, texture_t *texture, int x, int y) {
+static int android_draw_texture(window_t *_window, texture_t *texture, int x, int y) {
   android_window_t *window = (android_window_t *)_window;
   int dst_w, dst_h, dst_x, dst_y, top, bottom, r = -1;
 
   if (window && texture) {
-    if (window->e->app->window && window->updated) {
+    if (window->e->app->window) {
       // apply integer scale to texture size and (x, y) coordinates
       dst_w = texture->width  * window->e->scale;
       dst_h = texture->height * window->e->scale;
@@ -490,7 +489,7 @@ int android_draw_texture(window_t *_window, texture_t *texture, int x, int y) {
       glBindFramebuffer(GL_READ_FRAMEBUFFER, texture->fbo);
       glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
       glBlitFramebuffer(0, 0, texture->width, texture->height, dst_x, top, dst_x + dst_w, bottom, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-      window->updated = 0;
+      window->updated = 1;
     }
     r = 0;
   }
@@ -498,8 +497,32 @@ int android_draw_texture(window_t *_window, texture_t *texture, int x, int y) {
   return r;
 }
 
-static int android_draw_texture_rect(window_t *window, texture_t *texture, int tx, int ty, int w, int h, int x, int y) {
-  return android_draw_texture(window, texture, x - tx, y - ty);
+static int android_draw_texture_rect(window_t *_window, texture_t *texture, int tx, int ty, int w, int h, int x, int y) {
+  android_window_t *window = (android_window_t *)_window;
+  int dst_w, dst_h, dst_x, dst_y, top, bottom, r = -1;
+
+  if (window && texture) {
+    if (window->e->app->window) {
+      // apply integer scale to sub-rectangle size (w, h) and destination (x, y) coordinates
+      dst_w = w * window->e->scale;
+      dst_h = h * window->e->scale;
+      dst_x = window->e->offset_x + (x * window->e->scale);
+      dst_y = window->e->offset_y + (y * window->e->scale);
+
+      // convert top-down Y to OpenGL bottom-up coordinates
+      top    = window->fb_height - dst_y;
+      bottom = window->fb_height - (dst_y + dst_h);
+
+      // blit the texture sub-rectangle
+      glBindFramebuffer(GL_READ_FRAMEBUFFER, texture->fbo);
+      glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+      glBlitFramebuffer(tx, ty, tx + w, ty + h, dst_x, top, dst_x + dst_w, bottom, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+      window->updated = 1;
+    }
+    r = 0;
+  }
+
+  return r;
 }
 
 static void android_status(window_t *_window, int *x, int *y, int *buttons) { 
