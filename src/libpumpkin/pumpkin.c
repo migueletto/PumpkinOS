@@ -4649,6 +4649,7 @@ void pumpkin_screen_dirty(WinHandle wh, int x, int y, int w, int h) {
   Boolean dbl;
   Coord sx, sy;
   int xd, yd, wd, hd;
+  uint64_t now;
 
   if (!task) return;
 
@@ -4715,7 +4716,11 @@ sx = sy = 0;
     }
 
     if (pumpkin_module.mode == 1 && pumpkin_module.launched) {
-      pumpkin_update_single_app(0);
+      now = sys_get_clock();
+      if ((now - pumpkin_module.lastUpdate) > 50000) {
+        pumpkin_update_single_app(0);
+        pumpkin_module.lastUpdate = now;
+      }
     }
   }
 
